@@ -11,9 +11,11 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { Button } from "../../../components/ui/button";
-import { Menu } from "lucide-react";
+import { LogIn, Menu } from "lucide-react";
 
 const Header = () => {
+  const session = null;
+
   const [isOpen, setIsOpen] = useState(false);
 
   const navItems = [
@@ -31,9 +33,25 @@ const Header = () => {
           asChild
           className="bg-transparent text-black shadow-none hover:bg-transparent"
         >
-          <Link href={item.href}>{item.label}</Link>
+          <Link href={item.href} className="text-base">
+            {item.label}
+          </Link>
         </Button>
       ))}
+
+      {session ? (
+        <Link
+          href="/dashboard"
+          className="flex items-center justify-center gap-2"
+        >
+          Painel da Clinica
+        </Link>
+      ) : (
+        <Button>
+          <LogIn />
+          Portal da Clinica
+        </Button>
+      )}
     </>
   );
 
