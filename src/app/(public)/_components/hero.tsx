@@ -5,7 +5,7 @@ import doctorImg from "@/./../public/doctor-hero.png";
 const Hero = () => {
   return (
     <section className="bg-green-50">
-      <div className="container mx-auto px-4 pt-20 sm:px-6 lg:px-8">
+      <div className="container mx-auto px-4 pb-4 pt-20 sm:px-6 sm:pb-0 lg:px-8">
         <main className="flex items-center justify-center">
           <article className="flex max-w-3xl flex-[2] flex-col justify-center space-y-8">
             <h1 className="max-w-2xl text-4xl font-bold tracking-tight lg:text-5xl">
