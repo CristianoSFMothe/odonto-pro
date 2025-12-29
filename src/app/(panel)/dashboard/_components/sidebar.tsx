@@ -9,10 +9,21 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
-import { Banknote, CalendarCheck2, Folder, List, Settings } from "lucide-react";
+import {
+  Banknote,
+  CalendarCheck2,
+  ChevronLeft,
+  ChevronRight,
+  Folder,
+  List,
+  Settings,
+} from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import SidebarLinkDashboard from "./sidebar-link";
+import Image from "next/image";
+import logoImg from "../../../../../public/logo-odonto.png";
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 
 const SidebarDashboard = ({ children }: { children: React.ReactNode }) => {
   const pathname = usePathname();
@@ -20,6 +31,115 @@ const SidebarDashboard = ({ children }: { children: React.ReactNode }) => {
 
   return (
     <div className="flex min-h-screen w-full">
+      <aside
+        className={cn(
+          "flex flex-col border-r bg-background transition-all",
+          "h-full p-4 duration-300",
+          {
+            "w-20": isCollapsed,
+            "w-64": !isCollapsed,
+            "hidden md:fixed md:flex": true,
+          },
+        )}
+      >
+        <div className="mb-6 mt-4">
+          {!isCollapsed && (
+            <Image
+              src={logoImg}
+              alt="Logo do OdontoPRO"
+              priority
+              quality={100}
+            />
+          )}
+        </div>
+
+        <Button
+          className="mb-2 self-end bg-gray-100 text-zinc-900 hover:bg-gray-50"
+          onClick={() => setIsCollapsed(!isCollapsed)}
+        >
+          {!isCollapsed ? (
+            <ChevronLeft className="h-12 w-12" />
+          ) : (
+            <ChevronRight className="h-12 w-12" />
+          )}
+        </Button>
+
+        {isCollapsed && (
+          <nav className="mt-2 flex flex-col gap-1 overflow-hidden">
+            <SidebarLinkDashboard
+              href="/dashboard"
+              label="Agendamento"
+              pathname={pathname}
+              isCollapsed={isCollapsed}
+              icon={<CalendarCheck2 className="h-6 w-6" />}
+            />
+            <SidebarLinkDashboard
+              href="/dashboard/services"
+              label="Serviços"
+              pathname={pathname}
+              isCollapsed={isCollapsed}
+              icon={<Folder className="h-6 w-6" />}
+            />
+            <SidebarLinkDashboard
+              href="/dashboard/profile"
+              label="Meu perfil"
+              pathname={pathname}
+              isCollapsed={isCollapsed}
+              icon={<Settings className="h-6 w-6" />}
+            />
+            <SidebarLinkDashboard
+              href="/dashboard/plans"
+              label="Planos"
+              pathname={pathname}
+              isCollapsed={isCollapsed}
+              icon={<Banknote className="h-6 w-6" />}
+            />
+          </nav>
+        )}
+
+        <Collapsible open={!isCollapsed}>
+          <CollapsibleContent>
+            <nav className="flex flex-col gap-1 overflow-hidden">
+              <span className="mt-1 text-sm font-medium uppercase text-gray-400">
+                Painel
+                <SidebarLinkDashboard
+                  href="/dashboard"
+                  label="Agendamento"
+                  pathname={pathname}
+                  isCollapsed={isCollapsed}
+                  icon={<CalendarCheck2 className="h-6 w-6" />}
+                />
+                <SidebarLinkDashboard
+                  href="/dashboard/services"
+                  label="Serviços"
+                  pathname={pathname}
+                  isCollapsed={isCollapsed}
+                  icon={<Folder className="h-6 w-6" />}
+                />
+              </span>
+
+              <span className="mt-1 text-sm font-medium uppercase text-gray-400">
+                Configurações
+                <SidebarLinkDashboard
+                  href="/dashboard/profile"
+                  label="Meu perfil"
+                  pathname={pathname}
+                  isCollapsed={isCollapsed}
+                  icon={<Settings className="h-6 w-6" />}
+                />
+                <SidebarLinkDashboard
+                  href="/dashboard/plans"
+                  label="Planos"
+                  pathname={pathname}
+                  isCollapsed={isCollapsed}
+                  icon={<Banknote className="h-6 w-6" />}
+                />
+              </span>
+            </nav>
+          </CollapsibleContent>
+        </Collapsible>
+      </aside>
+
       <div
         className={cn("flex flex-1 flex-col transition-all duration-300", {
           "md:ml-20": !isCollapsed,
