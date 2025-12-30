@@ -12,9 +12,11 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "../../../components/ui/button";
 import { LogIn, Menu } from "lucide-react";
+import { useSession } from "next-auth/react";
+import { handleRegister } from "../_actions/login";
 
 const Header = () => {
-  const session = null;
+  const { data: session, status } = useSession();
 
   const [isOpen, setIsOpen] = useState(false);
 
@@ -23,6 +25,10 @@ const Header = () => {
     { href: "#contacts", label: "Contatos" },
     { href: "#about", label: "Sobre" },
   ];
+
+  const handleLogin = async () => {
+    await handleRegister("github");
+  };
 
   const NavLinks = () => (
     <>
@@ -39,15 +45,17 @@ const Header = () => {
         </Button>
       ))}
 
-      {session ? (
+      {status === "loading" ? (
+        <></>
+      ) : session ? (
         <Link
           href="/dashboard"
-          className="flex items-center justify-center gap-2"
+          className="flex items-center justify-center gap-2 rounded-md bg-zinc-900 px-4 py-1 text-white"
         >
           Painel da Clinica
         </Link>
       ) : (
-        <Button>
+        <Button onClick={handleLogin}>
           <LogIn />
           Portal da Clinica
         </Button>
