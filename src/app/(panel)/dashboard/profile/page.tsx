@@ -1,6 +1,7 @@
 import getSession from "@/lib/getSession";
 import { redirect } from "next/navigation";
 import { getUserData } from "./_data-access/get-info-user";
+import ProfileContent from "./_components/profile";
 
 const Profile = async () => {
   const session = await getSession();
@@ -11,17 +12,13 @@ const Profile = async () => {
 
   const user = await getUserData({ userId: session.user.id });
 
-  console.log("getUserData: ", user);
+  // console.log("getUserData: ", user);
 
   if (!user) {
     redirect("/");
   }
 
-  return (
-    <div>
-      <h1>Page Profile</h1>
-    </div>
-  );
+  return <ProfileContent />;
 };
 
 export default Profile;

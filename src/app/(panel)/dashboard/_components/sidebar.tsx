@@ -142,8 +142,8 @@ const SidebarDashboard = ({ children }: { children: React.ReactNode }) => {
 
       <div
         className={cn("flex flex-1 flex-col transition-all duration-300", {
-          "md:ml-20": !isCollapsed,
-          "md:mr-64": isCollapsed,
+          "md:ml-64": !isCollapsed,
+          "md:mr-20": isCollapsed,
         })}
       >
         <header
