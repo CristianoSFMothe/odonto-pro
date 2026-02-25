@@ -7,7 +7,7 @@ import {
   FormItem,
   FormLabel,
 } from "@/components/ui/form";
-import { useProfileForm } from "./profile-form";
+import { ProfileFormData, useProfileForm } from "./profile-form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Image from "next/image";
 import imgTest from "../../../../../../public/foto1.png";
@@ -33,10 +33,29 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import type { Prisma } from "@/generated/prisma/browser";
 
-const ProfileContent = () => {
-  const form = useProfileForm();
-  const [selectedHours, setSelectedHours] = useState<string[]>([]);
+type UserWithSubscription = Prisma.UserGetPayload<{
+  include: { subscription: true };
+}>;
+
+interface ProfileContentProp {
+  user: UserWithSubscription;
+}
+
+const ProfileContent = ({ user }: ProfileContentProp) => {
+  console.log("User in ProfileContent: ", user);
+
+  const form = useProfileForm({
+    name: user.name,
+    address: user.address,
+    phone: user.phone,
+    status: user.status,
+    timeZone: user.timeZone,
+  });
+  const [selectedHours, setSelectedHours] = useState<string[]>(
+    user.times ?? [],
+  );
   const [dialogIsOpen, setDialogIsOpen] = useState(false);
 
   const generateTimeSlots = (): string[] => {
@@ -63,10 +82,39 @@ const ProfileContent = () => {
     );
   };
 
+  const timeZones = Intl.supportedValuesOf("timeZone").filter(
+    (zone) =>
+      zone.startsWith("America/Araguaina") ||
+      zone.startsWith("America/Bahia") ||
+      zone.startsWith("America/Belem") ||
+      zone.startsWith("America/Boa_Vista") ||
+      zone.startsWith("America/Campo_Grande") ||
+      zone.startsWith("America/Cuiaba") ||
+      zone.startsWith("America/Eirunepe") ||
+      zone.startsWith("America/Fortaleza") ||
+      zone.startsWith("America/Maceio") ||
+      zone.startsWith("America/Manaus") ||
+      zone.startsWith("America/Noronha") ||
+      zone.startsWith("America/Porto_Velho") ||
+      zone.startsWith("America/Recife") ||
+      zone.startsWith("America/Rio_Branco") ||
+      zone.startsWith("America/Santarem") ||
+      zone.startsWith("America/Sao_Paulo"),
+  );
+
+  const onSubmit = async (values: ProfileFormData) => {
+    const profileData = {
+      ...values,
+      times: selectedHours,
+    };
+
+    console.log("Form values:", profileData);
+  };
+
   return (
     <div className="mx-auto">
       <Form {...form}>
-        <form>
+        <form onSubmit={form.handleSubmit(onSubmit)}>
           <Card>
             <CardHeader>
               <CardTitle>Minha clinica</CardTitle>
@@ -225,6 +273,42 @@ const ProfileContent = () => {
                     </DialogContent>
                   </Dialog>
                 </div>
+
+                <FormField
+                  control={form.control}
+                  name="timeZone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="font-semibold">
+                        Selecione o fuso horário
+                      </FormLabel>
+                      <FormControl>
+                        <Select
+                          onValueChange={field.onChange}
+                          defaultValue={field.value}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione o seu fuso horário" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {timeZones.map((zone) => (
+                              <SelectItem key={zone} value={zone}>
+                                {zone}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+
+                <Button
+                  type="submit"
+                  className="w-full bg-emerald-500 hover:bg-emerald-400"
+                >
+                  Salvar alterações
+                </Button>
               </div>
             </CardContent>
           </Card>
