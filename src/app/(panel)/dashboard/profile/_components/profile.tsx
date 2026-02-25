@@ -124,7 +124,7 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
               <div className="flex justify-center">
                 <div className="relative h-40 w-40 overflow-hidden rounded-full">
                   <Image
-                    src={imgTest}
+                    src={user.image ? user.image : imgTest}
                     alt="Image"
                     fill
                     className="object-cover"
