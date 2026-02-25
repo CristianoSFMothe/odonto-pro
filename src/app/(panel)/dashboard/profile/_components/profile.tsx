@@ -34,6 +34,7 @@ import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Prisma } from "@/generated/prisma/browser";
+import { updateProfile } from "../_actions/update-profile";
 
 type UserWithSubscription = Prisma.UserGetPayload<{
   include: { subscription: true };
@@ -103,12 +104,14 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
   );
 
   const onSubmit = async (values: ProfileFormData) => {
-    const profileData = {
-      ...values,
-      times: selectedHours,
-    };
-
-    console.log("Form values:", profileData);
+    const response = await updateProfile({
+      name: values.name,
+      address: values.address,
+      phone: values.phone,
+      status: values.status === "active" ? true : false,
+      timeZone: values.timeZone,
+      times: selectedHours || [],
+    });
   };
 
   return (
