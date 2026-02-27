@@ -2,6 +2,7 @@
 
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 const formSchema = z.object({
@@ -44,6 +45,8 @@ export const updateProfile = async (formData: FormSchema) => {
         times: formData.times || [],
       },
     });
+
+    revalidatePath("/dashboard/profile");
 
     return {
       data: "Perfil atualizado com sucesso!",

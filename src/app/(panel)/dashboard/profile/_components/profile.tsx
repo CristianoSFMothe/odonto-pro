@@ -35,6 +35,8 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import type { Prisma } from "@/generated/prisma/browser";
 import { updateProfile } from "../_actions/update-profile";
+import { toast } from "sonner";
+import { formatPhone, extractPhoneNumber } from "@/utils/formatPhone";
 
 type UserWithSubscription = Prisma.UserGetPayload<{
   include: { subscription: true };
@@ -59,6 +61,7 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
   );
   const [dialogIsOpen, setDialogIsOpen] = useState(false);
 
+  // TODO 1: Refatorar para um arquivo separado
   const generateTimeSlots = (): string[] => {
     const hours: string[] = [];
 
@@ -75,6 +78,7 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
 
   const hours = generateTimeSlots();
 
+  // TODO 2: Refatorar para um arquivo separado
   const toggleHour = (hour: string) => {
     setSelectedHours((prev) =>
       prev.includes(hour)
@@ -83,6 +87,7 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
     );
   };
 
+  // TODO 3: Refatorar para um arquivo separado
   const timeZones = Intl.supportedValuesOf("timeZone").filter(
     (zone) =>
       zone.startsWith("America/Araguaina") ||
@@ -103,14 +108,31 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
       zone.startsWith("America/Sao_Paulo"),
   );
 
+  // TODO 4: Refatorar para um arquivo separado
   const onSubmit = async (values: ProfileFormData) => {
+    const extractValue = extractPhoneNumber(values.phone || "");
+
     const response = await updateProfile({
       name: values.name,
       address: values.address,
-      phone: values.phone,
+      phone: extractValue,
       status: values.status === "active" ? true : false,
       timeZone: values.timeZone,
       times: selectedHours || [],
+    });
+
+    if (response.error) {
+      toast.error(response.error, {
+        position: "top-right",
+        description: "Ocorreu um erro ao atualizar o perfil. Tente novamente.",
+        style: { background: "#dc2626", color: "#fff" },
+      });
+      return;
+    }
+
+    toast.success(response.data, {
+      position: "top-right",
+      style: { background: "#16a34a", color: "#fff" },
     });
   };
 
@@ -185,7 +207,14 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
                       <FormControl>
                         <Input
                           {...field}
-                          placeholder="Informe o telefone da clinica"
+                          placeholder="(00) 00000-0000"
+                          maxLength={15}
+                          onChange={(event) => {
+                            const formattedValue = formatPhone(
+                              event.target.value,
+                            );
+                            field.onChange(formattedValue);
+                          }}
                         />
                       </FormControl>
                     </FormItem>
@@ -268,7 +297,22 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
                       </section>
 
                       <Button
-                        onClick={() => setDialogIsOpen(false)}
+                        type="button"
+                        onClick={() => {
+                          if (selectedHours.length === 0) {
+                            toast.error("Selecione pelo menos um horário.", {
+                              position: "top-right",
+                              style: { background: "#dc2626", color: "#fff" },
+                            });
+                            return;
+                          }
+
+                          setDialogIsOpen(false);
+                          toast.success("Horário salvo com sucesso!", {
+                            position: "top-right",
+                            style: { background: "#16a34a", color: "#fff" },
+                          });
+                        }}
                         className="w-full"
                       >
                         Salvar horário
