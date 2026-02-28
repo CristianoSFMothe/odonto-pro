@@ -19,6 +19,13 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { X } from "lucide-react";
 
 export const DialogService = () => {
   const form = useDialogServiceForm();
@@ -75,21 +82,60 @@ export const DialogService = () => {
             <FormField
               control={form.control}
               name="price"
-              render={({ field }) => (
-                <FormItem className="my-2">
-                  <FormLabel className="font-semibold">
-                    Preço do serviço:{" "}
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      placeholder="Ex: R$ 100,00"
-                      onChange={changeCurrency}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
+              render={({ field }) => {
+                const hasPrice = Boolean(field.value);
+
+                return (
+                  <FormItem className="my-2">
+                    <FormLabel className="font-semibold">
+                      Preço do serviço:{" "}
+                    </FormLabel>
+                    <div className="relative">
+                      <FormControl>
+                        <Input
+                          {...field}
+                          className="pr-10"
+                          placeholder="Ex: R$ 100,00"
+                          onChange={changeCurrency}
+                        />
+                      </FormControl>
+                      {hasPrice ? (
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                aria-label="Limpar preço"
+                                className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 p-0"
+                                onClick={() => form.setValue("price", "")}
+                                size="icon"
+                                type="button"
+                                variant="ghost"
+                              >
+                                <X className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p>Limpar preço</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      ) : (
+                        <Button
+                          aria-label="Limpar preço"
+                          className="absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2 p-0"
+                          disabled
+                          size="icon"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                    <FormMessage />
+                  </FormItem>
+                );
+              }}
             />
           </div>
 
