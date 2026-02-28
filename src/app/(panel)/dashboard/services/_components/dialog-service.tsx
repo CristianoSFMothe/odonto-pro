@@ -26,12 +26,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { X } from "lucide-react";
+import { convertRealToCents } from "@/utils/convertCurrency";
 
 export const DialogService = () => {
   const form = useDialogServiceForm();
 
   const onSubmit = (values: DialogServiceFormData) => {
-    console.log(values);
+    const princeInCents = convertRealToCents(values.price);
   };
 
   const changeCurrency = (event: React.ChangeEvent<HTMLInputElement>) => {
