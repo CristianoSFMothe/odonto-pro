@@ -9,8 +9,6 @@ interface ServiceContentProps {
 const ServiceContent = async ({ userId }: ServiceContentProps) => {
   const service = await getAllServices(userId);
 
-  console.log(service);
-
   return (
     <div>
       <ServiceList />

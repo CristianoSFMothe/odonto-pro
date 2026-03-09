@@ -29,7 +29,11 @@ export const ServiceList = () => {
             </DialogTrigger>
 
             <DialogContent>
-              <DialogService />
+              <DialogService
+                closeModal={() => {
+                  setIsDialogOpen(false);
+                }}
+              />
             </DialogContent>
           </CardHeader>
         </Card>

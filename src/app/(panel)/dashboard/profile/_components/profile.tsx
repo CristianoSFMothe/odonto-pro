@@ -47,8 +47,6 @@ interface ProfileContentProp {
 }
 
 const ProfileContent = ({ user }: ProfileContentProp) => {
-  console.log("User in ProfileContent: ", user);
-
   const form = useProfileForm({
     name: user.name,
     address: user.address,
@@ -125,14 +123,12 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
       toast.error(response.error, {
         position: "top-right",
         description: "Ocorreu um erro ao atualizar o perfil. Tente novamente.",
-        style: { background: "#dc2626", color: "#fff" },
       });
       return;
     }
 
     toast.success(response.data, {
       position: "top-right",
-      style: { background: "#16a34a", color: "#fff" },
     });
   };
 

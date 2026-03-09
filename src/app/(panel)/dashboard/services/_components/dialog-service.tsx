@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   DialogDescription,
   DialogHeader,
@@ -27,12 +28,45 @@ import {
 } from "@/components/ui/tooltip";
 import { X } from "lucide-react";
 import { convertRealToCents } from "@/utils/convertCurrency";
+import { createNewService } from "../_actions/create-service";
+import { toast } from "sonner";
 
-export const DialogService = () => {
+interface DialogServiceProps {
+  closeModal: () => void;
+}
+
+export const DialogService = ({ closeModal }: DialogServiceProps) => {
   const form = useDialogServiceForm();
+  const [loading, setLoading] = useState(false);
 
-  const onSubmit = (values: DialogServiceFormData) => {
+  const onSubmit = async (values: DialogServiceFormData) => {
+    setLoading(true);
+
     const princeInCents = convertRealToCents(values.price);
+    const hours = parseInt(values.hours) || 0;
+    const minutes = parseInt(values.minutes) || 0;
+    const duration = hours * 60 + minutes;
+
+    const response = await createNewService({
+      name: values.name,
+      price: princeInCents,
+      duration: duration,
+    });
+
+    setLoading(false);
+
+    if (response.error) {
+      toast.error(response.error);
+      return;
+    }
+
+    toast.success("Serviço cadastrado com sucesso!");
+    handleCloseModal();
+  };
+
+  const handleCloseModal = () => {
+    form.reset();
+    closeModal();
   };
 
   const changeCurrency = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -171,8 +205,12 @@ export const DialogService = () => {
             />
           </div>
 
-          <Button className="w-full font-semibold text-white" type="submit">
-            Adicionar serviço
+          <Button
+            className="w-full font-semibold text-white"
+            type="submit"
+            disabled={loading}
+          >
+            {loading ? "Cadastrando..." : "Adicionar serviço"}
           </Button>
         </form>
       </Form>
