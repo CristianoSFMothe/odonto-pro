@@ -2,6 +2,12 @@
 
 import { Button } from "@/components/ui/button";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -53,16 +59,26 @@ const SidebarDashboard = ({ children }: { children: React.ReactNode }) => {
           )}
         </div>
 
-        <Button
-          className="mb-2 self-end bg-gray-100 text-zinc-900 hover:bg-gray-50"
-          onClick={() => setIsCollapsed(!isCollapsed)}
-        >
-          {!isCollapsed ? (
-            <ChevronLeft className="h-12 w-12" />
-          ) : (
-            <ChevronRight className="h-12 w-12" />
-          )}
-        </Button>
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                aria-label={isCollapsed ? "Expandir menu" : "Recolher menu"}
+                className="mb-2 self-end bg-gray-100 text-zinc-900 hover:bg-gray-50"
+                onClick={() => setIsCollapsed(!isCollapsed)}
+              >
+                {!isCollapsed ? (
+                  <ChevronLeft className="h-12 w-12" />
+                ) : (
+                  <ChevronRight className="h-12 w-12" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent className="bg-blue-600 text-white">
+              <p>{isCollapsed ? "Expandir menu" : "Recolher menu"}</p>
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
 
         {isCollapsed && (
           <nav className="mt-2 flex flex-col gap-1 overflow-hidden">
@@ -143,7 +159,7 @@ const SidebarDashboard = ({ children }: { children: React.ReactNode }) => {
       <div
         className={cn("flex flex-1 flex-col transition-all duration-300", {
           "md:ml-64": !isCollapsed,
-          "md:mr-20": isCollapsed,
+          "md:ml-20": isCollapsed,
         })}
       >
         <header
