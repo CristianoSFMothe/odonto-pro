@@ -7,11 +7,11 @@ interface ServiceContentProps {
 }
 
 const ServiceContent = async ({ userId }: ServiceContentProps) => {
-  const service = await getAllServices(userId);
+  const services = await getAllServices(userId);
 
   return (
     <div>
-      <ServiceList />
+      <ServiceList services={services.data || []} />
     </div>
   );
 };
