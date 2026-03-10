@@ -4,9 +4,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
-  DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Pencil, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { DialogService } from "./dialog-service";
@@ -44,32 +51,47 @@ export const ServiceList = ({ services }: ServicesListProps) => {
           </CardHeader>
 
           <CardContent>
-            <section className="space-y-4">
-              {services.map((service) => (
-                <article
-                  key={service.id}
-                  className="mt-5 flex items-center justify-between"
-                >
-                  <div className="flex items-center space-x-2">
-                    <span className="font-medium">{service.name}</span>
-                    <span className="text-gray-500">-</span>
-                    <span className="text-gray-500">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Serviço</TableHead>
+                  <TableHead>Preço</TableHead>
+                  <TableHead className="text-right">Ações</TableHead>
+                </TableRow>
+              </TableHeader>
+
+              <TableBody>
+                {services.map((service) => (
+                  <TableRow key={service.id}>
+                    <TableCell className="font-medium">{service.name}</TableCell>
+                    <TableCell className="text-gray-500">
                       {formatCurrency(service.price / 100)}
-                    </span>
-                  </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => {}}
+                          className="transition-colors hover:text-blue-600"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
 
-                  <div>
-                    <Button variant="ghost" size="icon" onClick={() => {}}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-
-                    <Button variant="ghost" size="icon" onClick={() => {}}>
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </article>
-              ))}
-            </section>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => {}}
+                          className="transition-colors hover:text-red-600"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </CardContent>
         </Card>
       </section>
