@@ -30,13 +30,25 @@ import { X } from "lucide-react";
 import { convertRealToCents } from "@/utils/convertCurrency";
 import { createNewService } from "../_actions/create-service";
 import { toast } from "sonner";
+import { updateService } from "../_actions/update-service";
 
 interface DialogServiceProps {
   closeModal: () => void;
+  serviceId?: string;
+  initialValues?: {
+    name: string;
+    price: string;
+    hours: string;
+    minutes: string;
+  };
 }
 
-export const DialogService = ({ closeModal }: DialogServiceProps) => {
-  const form = useDialogServiceForm();
+export const DialogService = ({
+  closeModal,
+  serviceId,
+  initialValues,
+}: DialogServiceProps) => {
+  const form = useDialogServiceForm({ initialValues: initialValues });
   const [loading, setLoading] = useState(false);
 
   const onSubmit = async (values: DialogServiceFormData) => {
@@ -46,6 +58,17 @@ export const DialogService = ({ closeModal }: DialogServiceProps) => {
     const hours = parseInt(values.hours) || 0;
     const minutes = parseInt(values.minutes) || 0;
     const duration = hours * 60 + minutes;
+
+    if (serviceId) {
+      await editServiceById({
+        serviceId: serviceId,
+        name: values.name,
+        priceInCents: princeInCents,
+        duration: duration,
+      });
+
+      return;
+    }
 
     const response = await createNewService({
       name: values.name,
@@ -69,6 +92,35 @@ export const DialogService = ({ closeModal }: DialogServiceProps) => {
     closeModal();
   };
 
+  const editServiceById = async ({
+    serviceId,
+    name,
+    priceInCents,
+    duration,
+  }: {
+    serviceId: string;
+    name: string;
+    priceInCents: number;
+    duration: number;
+  }) => {
+    const response = await updateService({
+      serviceId: serviceId,
+      name: name,
+      price: priceInCents,
+      duration: duration,
+    });
+
+    setLoading(false);
+
+    if (response.error) {
+      toast(response.error);
+      return;
+    }
+
+    toast.success(response.data);
+    handleCloseModal();
+  };
+
   const changeCurrency = (event: React.ChangeEvent<HTMLInputElement>) => {
     let { value } = event.target;
 
@@ -89,7 +141,10 @@ export const DialogService = ({ closeModal }: DialogServiceProps) => {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Novo Serviço</DialogTitle>
+        <DialogTitle>
+          {serviceId ? "Editar serviço" : "Novo Serviço"}
+        </DialogTitle>
+
         <DialogDescription>
           Adicione um novo serviço para a sua clínica.
         </DialogDescription>
@@ -210,7 +265,9 @@ export const DialogService = ({ closeModal }: DialogServiceProps) => {
             type="submit"
             disabled={loading}
           >
-            {loading ? "Cadastrando..." : "Adicionar serviço"}
+            {loading
+              ? "Cadastrando..."
+              : `${serviceId ? "Atualizar Serviço" : "Adicionar serviço"}`}
           </Button>
         </form>
       </Form>

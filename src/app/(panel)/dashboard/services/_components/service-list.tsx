@@ -30,6 +30,7 @@ interface ServicesListProps {
 
 export const ServiceList = ({ services }: ServicesListProps) => {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingService, setEditingService] = useState<null | Service>(null);
 
   const handleDeleteService = async (serviceId: string) => {
     const response = await deleteService({ serviceId });
@@ -42,8 +43,21 @@ export const ServiceList = ({ services }: ServicesListProps) => {
     toast.success(response.data);
   };
 
+  const handleEditService = (service: Service) => {
+    setEditingService(service);
+    setIsDialogOpen(true);
+  };
+
+  const handleDialogOpenChange = (open: boolean) => {
+    setIsDialogOpen(open);
+
+    if (!open) {
+      setEditingService(null);
+    }
+  };
+
   return (
-    <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+    <Dialog open={isDialogOpen} onOpenChange={handleDialogOpenChange}>
       <section className="mx-auto">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-x-0 pb-2">
@@ -54,7 +68,10 @@ export const ServiceList = ({ services }: ServicesListProps) => {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <DialogTrigger asChild>
-                    <Button aria-label="Adicionar serviço">
+                    <Button
+                      aria-label="Adicionar serviço"
+                      onClick={() => setEditingService(null)}
+                    >
                       <Plus className="h-4 w-4" />
                     </Button>
                   </DialogTrigger>
@@ -65,11 +82,34 @@ export const ServiceList = ({ services }: ServicesListProps) => {
               </Tooltip>
             </TooltipProvider>
 
-            <DialogContent>
+            <DialogContent
+              onInteractOutside={(event) => {
+                event.preventDefault();
+                setIsDialogOpen(false);
+                setEditingService(null);
+              }}
+            >
               <DialogService
                 closeModal={() => {
                   setIsDialogOpen(false);
+                  setEditingService(null);
                 }}
+                serviceId={editingService ? editingService.id : undefined}
+                initialValues={
+                  editingService
+                    ? {
+                        name: editingService.name,
+                        // price: (editingService.price / 100).toFixed(2).replace(".", ",")
+                        price: formatCurrency(editingService.price / 100),
+                        hours: Math.floor(
+                          editingService.duration / 60,
+                        ).toString(),
+                        minutes: Math.floor(
+                          editingService.duration % 60,
+                        ).toString(),
+                      }
+                    : undefined
+                }
               />
             </DialogContent>
           </CardHeader>
@@ -102,7 +142,7 @@ export const ServiceList = ({ services }: ServicesListProps) => {
                                 aria-label="Editar serviço"
                                 variant="ghost"
                                 size="icon"
-                                onClick={() => {}}
+                                onClick={() => handleEditService(service)}
                                 className="transition-colors hover:text-blue-600"
                               >
                                 <Pencil className="h-4 w-4" />
