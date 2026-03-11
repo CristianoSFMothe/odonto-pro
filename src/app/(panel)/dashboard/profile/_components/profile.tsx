@@ -37,6 +37,8 @@ import type { Prisma } from "@/generated/prisma/browser";
 import { updateProfile } from "../_actions/update-profile";
 import { toast } from "sonner";
 import { formatPhone, extractPhoneNumber } from "@/utils/formatPhone";
+import { signOut, useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 
 type UserWithSubscription = Prisma.UserGetPayload<{
   include: { subscription: true };
@@ -47,6 +49,13 @@ interface ProfileContentProp {
 }
 
 const ProfileContent = ({ user }: ProfileContentProp) => {
+  const router = useRouter();
+  const [selectedHours, setSelectedHours] = useState<string[]>(
+    user.times ?? [],
+  );
+  const [dialogIsOpen, setDialogIsOpen] = useState(false);
+  const { update } = useSession();
+
   const form = useProfileForm({
     name: user.name,
     address: user.address,
@@ -54,10 +63,6 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
     status: user.status,
     timeZone: user.timeZone,
   });
-  const [selectedHours, setSelectedHours] = useState<string[]>(
-    user.times ?? [],
-  );
-  const [dialogIsOpen, setDialogIsOpen] = useState(false);
 
   // TODO 1: Refatorar para um arquivo separado
   const generateTimeSlots = (): string[] => {
@@ -130,6 +135,13 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
     toast.success(response.data, {
       position: "top-right",
     });
+  };
+
+  const handleLogout = async () => {
+    await signOut();
+    await update();
+
+    router.replace("/");
   };
 
   return (
@@ -357,6 +369,12 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
           </Card>
         </form>
       </Form>
+
+      <section>
+        <Button variant="destructive" onClick={handleLogout} className="mt-4">
+          Sair da conta
+        </Button>
+      </section>
     </div>
   );
 };
