@@ -5,7 +5,7 @@ import React from "react";
 import imgTest from "../../../../../../public/foto1.png";
 import { MapPin } from "lucide-react";
 import { Prisma } from "@/generated/prisma/client";
-import { useAppointmentForm } from "./schedule-form";
+import { AppointmentFormData, useAppointmentForm } from "./schedule-form";
 import {
   Form,
   FormControl,
@@ -25,6 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Button } from "@/components/ui/button";
 
 type UserWhiteServiceAndSubscription = Prisma.UserGetPayload<{
   include: {
@@ -39,6 +40,10 @@ interface ScheduleContentProps {
 
 const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
   const form = useAppointmentForm();
+  const { watch } = form;
+
+  const handleRegisterAppointment = async (formData: AppointmentFormData) => {};
+
   return (
     <div className="flex min-h-screen flex-col">
       <div className="h-32 bg-emerald-500" />
@@ -70,7 +75,10 @@ const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
 
       <section className="mx-auto mt-6 w-full max-w-3xl px-4 pb-16 md:pb-24">
         <Form {...form}>
-          <form className="space-y-6 rounded-md border bg-white p-6">
+          <form
+            onSubmit={form.handleSubmit(handleRegisterAppointment)}
+            className="space-y-6 rounded-md border bg-white p-6"
+          >
             <FormField
               control={form.control}
               name="name"
@@ -188,6 +196,26 @@ const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
                 </FormItem>
               )}
             />
+
+            {clinic.status ? (
+              <Button
+                className="w-full bg-emerald-500 font-bold hover:bg-emerald-400"
+                type="submit"
+                disabled={
+                  !watch("name") ||
+                  !watch("email") ||
+                  !watch("phone") ||
+                  !watch("date") ||
+                  !watch("serviceId")
+                }
+              >
+                Realizar agendamento
+              </Button>
+            ) : (
+              <p className="rounded-md bg-red-500 px-4 py-2 text-center font-bold text-white">
+                A clinica está fechada nesse momento
+              </p>
+            )}
           </form>
         </Form>
       </section>
