@@ -215,7 +215,7 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
                       <FormControl>
                         <Input
                           {...field}
-                          placeholder="(00) 00000-0000"
+                          placeholder="(xx) xxxxx-xxxx"
                           maxLength={15}
                           onChange={(event) => {
                             const formattedValue = formatPhone(
