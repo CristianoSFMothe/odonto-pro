@@ -18,6 +18,13 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { formatPhone } from "@/utils/formatPhone";
 import DataTimePick from "./date-pick";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type UserWhiteServiceAndSubscription = Prisma.UserGetPayload<{
   include: {
@@ -61,9 +68,9 @@ const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
         </div>
       </section>
 
-      <section className="mx-auto mt-6 w-full max-w-3xl">
+      <section className="mx-auto mt-6 w-full max-w-3xl px-4 pb-16 md:pb-24">
         <Form {...form}>
-          <form className="mx-2 space-y-6 rounded-md border bg-white p-6">
+          <form className="space-y-6 rounded-md border bg-white p-6">
             <FormField
               control={form.control}
               name="name"
@@ -147,6 +154,35 @@ const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
                         }
                       }}
                     />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="serviceId"
+              render={({ field }) => (
+                <FormItem className="">
+                  <FormLabel htmlFor="date" className="font-semibold">
+                    Selecione o serviço:
+                  </FormLabel>
+
+                  <FormControl>
+                    <Select onValueChange={field.onChange}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Selecione o serviço" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {clinic.services.map((service) => (
+                          <SelectItem key={service.id} value={service.id}>
+                            {service.name} ({Math.floor(service.duration / 60)}h{" "}
+                            {service.duration % 60}min)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                   </FormControl>
                   <FormMessage />
                 </FormItem>
