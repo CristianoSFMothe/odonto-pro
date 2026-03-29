@@ -1,11 +1,11 @@
 "use client";
 
+import { useState, useCallback, useEffect } from "react";
 import Image from "next/image";
-import React from "react";
 import imgTest from "../../../../../../public/foto1.png";
 import { MapPin } from "lucide-react";
-import { Prisma } from "@/generated/prisma/client";
-import { AppointmentFormData, useAppointmentForm } from "./schedule-form";
+import { useAppointmentForm, AppointmentFormData } from "./schedule-form";
+import { Button } from "@/components/ui/button";
 import {
   Form,
   FormControl,
@@ -14,10 +14,8 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { formatPhone } from "@/utils/formatPhone";
-import DataTimePick from "./date-pick";
 import {
   Select,
   SelectContent,
@@ -25,24 +23,68 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
+import { Prisma } from "@/generated/prisma/client";
+import DateTimePicker from "./date-pick";
 
-type UserWhiteServiceAndSubscription = Prisma.UserGetPayload<{
+type UserWithServiceAndSubscription = Prisma.UserGetPayload<{
   include: {
-    subscriptions: true;
+    subscription: true;
     services: true;
   };
 }>;
 
 interface ScheduleContentProps {
-  clinic: UserWhiteServiceAndSubscription;
+  clinic: UserWithServiceAndSubscription;
 }
 
-const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
+interface TimeSlot {
+  time: string;
+  available: boolean;
+}
+
+export function ScheduleContent({ clinic }: ScheduleContentProps) {
   const form = useAppointmentForm();
   const { watch } = form;
 
-  const handleRegisterAppointment = async (formData: AppointmentFormData) => {};
+  const selectedDate = watch("date");
+  const selectedServiceId = watch("serviceId");
+
+  const [selectedTime, setSelectedTime] = useState("");
+  const [availableTimeSlots, setAvailableTimeSlots] = useState<TimeSlot[]>([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+
+  const [blockedTimes, setBlockedTimes] = useState<string[]>([]);
+
+  const fetchBlockedTimes = useCallback(
+    async (date: Date): Promise<string[]> => {
+      setLoadingSlots(true);
+      try {
+        const dateString = date.toISOString().split("T")[0];
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_URL}/api/schedule/get-appointments?userId=${clinic.id}&date=${dateString}`,
+        );
+
+        return [];
+      } catch (err) {
+        console.log(err);
+        setLoadingSlots(false);
+        return [];
+      }
+    },
+    [clinic.id],
+  );
+
+  useEffect(() => {
+    if (selectedDate) {
+      fetchBlockedTimes(selectedDate).then((blocked) => {
+        console.log("Horários reservados:", blocked);
+      });
+    }
+  }, [selectedDate, clinic.times, fetchBlockedTimes, selectedTime]);
+
+  async function handleRegisterAppointment(formData: AppointmentFormData) {
+    console.log(formData);
+  }
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -51,18 +93,16 @@ const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
       <section className="container mx-auto -mt-16 px-4">
         <div className="mx-auto max-w-2xl">
           <article className="flex flex-col items-center">
-            <div className="relative bottom-4 mb-8 h-48 w-48 overflow-hidden rounded-full border-white">
+            <div className="relative mb-8 h-48 w-48 overflow-hidden rounded-full border-4 border-white">
               <Image
                 src={clinic.image ? clinic.image : imgTest}
                 alt="Foto da clinica"
                 className="object-cover"
                 fill
-                priority
-                quality={100}
               />
             </div>
-            <h1 className="mb-2 text-2xl font-bold">{clinic.name}</h1>
 
+            <h1 className="mb-2 text-2xl font-bold">{clinic.name}</h1>
             <div className="flex items-center gap-1">
               <MapPin className="h-5 w-5" />
               <span>
@@ -73,23 +113,26 @@ const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
         </div>
       </section>
 
-      <section className="mx-auto mt-6 w-full max-w-3xl px-4 pb-16 md:pb-24">
+      <section className="mx-auto mt-6 w-full max-w-2xl">
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(handleRegisterAppointment)}
-            className="space-y-6 rounded-md border bg-white p-6"
+            className="mx-2 space-y-6 rounded-md border bg-white p-6 shadow-sm"
           >
             <FormField
               control={form.control}
               name="name"
               render={({ field }) => (
                 <FormItem className="my-2">
-                  <FormLabel htmlFor="name" className="font-semibold">
+                  <FormLabel className="font-semibold">
                     Nome completo:
                   </FormLabel>
-
                   <FormControl>
-                    <Input id="name" placeholder="Digite seu nome" {...field} />
+                    <Input
+                      id="name"
+                      placeholder="Digite seu nome completo..."
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -101,14 +144,11 @@ const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
               name="email"
               render={({ field }) => (
                 <FormItem className="my-2">
-                  <FormLabel htmlFor="email" className="font-semibold">
-                    E-mail:
-                  </FormLabel>
-
+                  <FormLabel className="font-semibold">Email:</FormLabel>
                   <FormControl>
                     <Input
                       id="email"
-                      placeholder="Digite seu e-mail"
+                      placeholder="Digite seu email..."
                       {...field}
                     />
                   </FormControl>
@@ -122,18 +162,14 @@ const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
               name="phone"
               render={({ field }) => (
                 <FormItem className="my-2">
-                  <FormLabel htmlFor="phone" className="font-semibold">
-                    Telefone:
-                  </FormLabel>
-
+                  <FormLabel className="font-semibold">Telefone:</FormLabel>
                   <FormControl>
                     <Input
                       {...field}
                       id="phone"
-                      placeholder="(xx) xxxxx-xxxx"
-                      maxLength={15}
-                      onChange={(event) => {
-                        const formattedValue = formatPhone(event.target.value);
+                      placeholder="(XX) XXXXX-XXXX"
+                      onChange={(e) => {
+                        const formattedValue = formatPhone(e.target.value);
                         field.onChange(formattedValue);
                       }}
                     />
@@ -147,13 +183,12 @@ const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
               control={form.control}
               name="date"
               render={({ field }) => (
-                <FormItem className="flex items-center gap-2 space-y-2">
-                  <FormLabel htmlFor="date" className="font-semibold">
+                <FormItem className="flex items-center gap-2 space-y-1">
+                  <FormLabel className="font-semibold">
                     Data do agendamento:
                   </FormLabel>
-
                   <FormControl>
-                    <DataTimePick
+                    <DateTimePicker
                       initialDate={new Date()}
                       className="w-full rounded border p-2"
                       onChange={(date) => {
@@ -173,20 +208,19 @@ const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
               name="serviceId"
               render={({ field }) => (
                 <FormItem className="">
-                  <FormLabel htmlFor="date" className="font-semibold">
+                  <FormLabel className="font-semibold">
                     Selecione o serviço:
                   </FormLabel>
-
                   <FormControl>
                     <Select onValueChange={field.onChange}>
                       <SelectTrigger>
-                        <SelectValue placeholder="Selecione o serviço" />
+                        <SelectValue placeholder="Selecione um serviço" />
                       </SelectTrigger>
                       <SelectContent>
                         {clinic.services.map((service) => (
                           <SelectItem key={service.id} value={service.id}>
-                            {service.name} ({Math.floor(service.duration / 60)}h{" "}
-                            {service.duration % 60}min)
+                            {service.name} - {Math.floor(service.duration / 60)}
+                            h {service.duration % 60}min
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -199,21 +233,20 @@ const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
 
             {clinic.status ? (
               <Button
-                className="w-full bg-emerald-500 font-bold hover:bg-emerald-400"
                 type="submit"
+                className="w-full bg-emerald-500 hover:bg-emerald-400"
                 disabled={
                   !watch("name") ||
                   !watch("email") ||
                   !watch("phone") ||
-                  !watch("date") ||
-                  !watch("serviceId")
+                  !watch("date")
                 }
               >
                 Realizar agendamento
               </Button>
             ) : (
-              <p className="rounded-md bg-red-500 px-4 py-2 text-center font-bold text-white">
-                A clinica está fechada nesse momento
+              <p className="rounded-md bg-red-500 px-4 py-2 text-center text-white">
+                A clinica está fechada nesse momento.
               </p>
             )}
           </form>
@@ -221,6 +254,4 @@ const ScheduleContent = ({ clinic }: ScheduleContentProps) => {
       </section>
     </div>
   );
-};
-
-export default ScheduleContent;
+}

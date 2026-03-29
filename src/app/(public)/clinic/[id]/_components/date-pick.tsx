@@ -13,7 +13,7 @@ interface DateTimePickerProps {
   onChange: (date: Date) => void;
 }
 
-const DataTimePick = ({
+const DateTimePicker = ({
   initialDate,
   className,
   minDate,
@@ -41,4 +41,4 @@ const DataTimePick = ({
   );
 };
 
-export default DataTimePick;
+export default DateTimePicker;
