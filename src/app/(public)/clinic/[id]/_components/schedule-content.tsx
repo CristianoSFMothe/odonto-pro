@@ -25,6 +25,10 @@ import {
 } from "@/components/ui/select";
 import { Prisma } from "@/generated/prisma/client";
 import DateTimePicker from "./date-pick";
+import { Label } from "@/components/ui/label";
+import { ScheduleTimeList } from "./schedule-time-list";
+import { createAppointment } from "../_actions/create-appointment";
+import { toast } from "sonner";
 
 type UserWithServiceAndSubscription = Prisma.UserGetPayload<{
   include: {
@@ -37,7 +41,7 @@ interface ScheduleContentProps {
   clinic: UserWithServiceAndSubscription;
 }
 
-interface TimeSlot {
+export interface TimeSlot {
   time: string;
   available: boolean;
 }
@@ -107,9 +111,28 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
     }
   }, [selectedDate, clinic.times, fetchBlockedTimes, selectedTime]);
 
-  async function handleRegisterAppointment(formData: AppointmentFormData) {
-    console.log(formData);
-  }
+  const handleRegisterAppointment = async (formData: AppointmentFormData) => {
+    if (!selectedTime) return;
+
+    const response = await createAppointment({
+      name: formData.name,
+      email: formData.email,
+      phone: formData.phone,
+      time: selectedTime,
+      date: formData.date,
+      serviceId: formData.serviceId,
+      clinicId: clinic.id,
+    });
+
+    if (response.error) {
+      toast.error(response.error);
+      return;
+    }
+
+    toast.success("Agendamento realizado com sucesso!");
+    form.reset();
+    setSelectedTime("");
+  };
 
   return (
     <div
@@ -413,6 +436,84 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
                 </FormItem>
               )}
             />
+
+            {selectedServiceId && (
+              <div
+                className="field-available-times space-y-2"
+                data-testid="field-available-times"
+                data-field="available-times"
+                data-selected-service={selectedServiceId}
+              >
+                <Label
+                  className="label-available-times font-semibold"
+                  data-testid="label-available-times"
+                >
+                  Horários disponíveis:
+                </Label>
+
+                <div
+                  className="container-available-times rounded-lg bg-gray-100 p-4"
+                  data-testid="container-available-times"
+                  data-status={
+                    loadingSlots
+                      ? "loading"
+                      : availableTimeSlots.length === 0
+                        ? "empty"
+                        : "ready"
+                  }
+                  data-loading={loadingSlots ? "true" : "false"}
+                  data-available-times-count={availableTimeSlots.length}
+                  data-blocked-times-count={blockedTimes.length}
+                  data-selected-time={selectedTime || ""}
+                >
+                  {loadingSlots ? (
+                    <p
+                      className="message-available-times-loading"
+                      data-testid="message-available-times-loading"
+                      data-status="loading"
+                      aria-live="polite"
+                    >
+                      Carregando horários...
+                    </p>
+                  ) : availableTimeSlots.length === 0 ? (
+                    <p
+                      className="message-available-times-empty"
+                      data-testid="message-available-times-empty"
+                      data-status="empty"
+                      aria-live="polite"
+                    >
+                      Nenhum horário disponível
+                    </p>
+                  ) : (
+                    <div
+                      className="list-available-times"
+                      data-testid="list-available-times"
+                      data-status="ready"
+                    >
+                      <ScheduleTimeList
+                        onSelectTime={(time) => setSelectedTime(time)}
+                        clinicTimes={clinic.times}
+                        blockedTimes={blockedTimes}
+                        availableTimeSlots={availableTimeSlots}
+                        selectedTime={selectedTime}
+                        selectedDate={selectedDate}
+                        requiredSlots={
+                          clinic.services.find(
+                            (service) => service.id === selectedServiceId,
+                          )
+                            ? Math.ceil(
+                                clinic.services.find(
+                                  (service) => service.id === selectedServiceId,
+                                )!.duration / 30,
+                              )
+                            : 1
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {clinic.status ? (
               <Button

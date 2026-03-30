@@ -61,8 +61,7 @@ export async function GET(request: NextRequest) {
 
       if (startIndex !== -1) {
         for (let i = 0; i < requiredSlots; i++) {
-          const blockedSlot = user.times[startIndex + i];
-
+          const blockedSlot = user.times[startIndex + 1];
           if (blockedSlot) {
             blockedSlots.add(blockedSlot);
           }
@@ -72,9 +71,7 @@ export async function GET(request: NextRequest) {
 
     const blockedTimes = Array.from(blockedSlots);
 
-    return NextResponse.json({
-      blockedTimes,
-    });
+    return NextResponse.json(blockedTimes);
   } catch (err) {
     console.log(err);
     return NextResponse.json(
