@@ -1,5 +1,6 @@
-import getSession from "@/lib/getSession";
 import { redirect } from "next/navigation";
+
+import getSession from "@/lib/getSession";
 
 const PageDashboard = async () => {
   const session = await getSession();

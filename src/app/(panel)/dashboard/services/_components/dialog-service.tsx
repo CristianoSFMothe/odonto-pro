@@ -1,15 +1,15 @@
 "use client";
 
+import { X } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
 import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DialogServiceFormData,
-  useDialogServiceForm,
-} from "./dialog-service-form";
 import {
   Form,
   FormControl,
@@ -19,18 +19,20 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { X } from "lucide-react";
 import { convertRealToCents } from "@/utils/convertCurrency";
+
 import { createNewService } from "../_actions/create-service";
-import { toast } from "sonner";
 import { updateService } from "../_actions/update-service";
+import {
+  DialogServiceFormData,
+  useDialogServiceForm,
+} from "./dialog-service-form";
 
 interface DialogServiceProps {
   closeModal: () => void;

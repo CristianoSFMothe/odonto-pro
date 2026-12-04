@@ -1,9 +1,10 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { z } from "zod";
-import { revalidatePath } from "next/cache";
 
 const formSchema = z.object({
   serviceId: z.string().min(1, { message: "O ID do serviço é obrigatório" }),
@@ -49,7 +50,7 @@ export const updateService = async (formData: FormSchema) => {
     return {
       data: "Serviço atualizado com sucesso!",
     };
-  } catch (err) {
+  } catch {
     return {
       error: "Falha ao atualizar serviço",
     };

@@ -1,6 +1,7 @@
-import { Button } from "@/components/ui/button";
 import Image from "next/image";
+
 import doctorImg from "@/./../public/doctor-hero.png";
+import { Button } from "@/components/ui/button";
 
 const Hero = () => {
   return (

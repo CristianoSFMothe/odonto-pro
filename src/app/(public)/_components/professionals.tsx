@@ -1,8 +1,9 @@
-import { Card, CardContent, CardTitle } from "@/components/ui/card";
-import Image from "next/image";
-import photoImg from "@/./../public/foto1.png";
-import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import Image from "next/image";
+import Link from "next/link";
+
+import photoImg from "@/./../public/foto1.png";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
 const Professionals = () => {

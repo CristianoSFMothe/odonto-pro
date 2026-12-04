@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { LogIn, Menu } from "lucide-react";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { useState } from "react";
+
 import {
   Sheet,
   SheetContent,
@@ -10,9 +13,8 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
+
 import { Button } from "../../../components/ui/button";
-import { LogIn, Menu } from "lucide-react";
-import { useSession } from "next-auth/react";
 import { handleRegister } from "../_actions/login";
 
 const Header = () => {

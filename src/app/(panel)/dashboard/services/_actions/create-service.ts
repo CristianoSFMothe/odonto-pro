@@ -1,9 +1,10 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { z } from "zod";
-import { revalidatePath } from "next/cache";
 
 const formSchema = z.object({
   name: z.string().min(1, { message: "O nome do serviço é obrigatório" }),
@@ -45,7 +46,7 @@ export const createNewService = async (formData: FormSchema) => {
     return {
       data: newService,
     };
-  } catch (err) {
+  } catch {
     return {
       error: "Falha ao cadastrar serviço",
     };

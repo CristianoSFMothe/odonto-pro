@@ -1,4 +1,8 @@
 "use client";
+import { Pencil, Plus, X } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -16,13 +20,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Pencil, Plus, X } from "lucide-react";
-import { useState } from "react";
-import { DialogService } from "./dialog-service";
 import { Service } from "@/generated/prisma/client";
+
 import { formatCurrency } from "../../../../../utils/formatCurrency";
 import { deleteService } from "../_actions/delete-service";
-import { toast } from "sonner";
+import { DialogService } from "./dialog-service";
 
 interface ServicesListProps {
   services: Service[];
@@ -99,7 +101,6 @@ export const ServiceList = ({ services }: ServicesListProps) => {
                   editingService
                     ? {
                         name: editingService.name,
-                        // price: (editingService.price / 100).toFixed(2).replace(".", ",")
                         price: formatCurrency(editingService.price / 100),
                         hours: Math.floor(
                           editingService.duration / 60,

@@ -1,20 +1,5 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
 import {
   Banknote,
   CalendarCheck2,
@@ -24,12 +9,29 @@ import {
   List,
   Settings,
 } from "lucide-react";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import SidebarLinkDashboard from "./sidebar-link";
-import Image from "next/image";
-import logoImg from "../../../../../public/logo-odonto.png";
+
+import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+
+import logoImg from "../../../../../public/logo-odonto.png";
+import SidebarLinkDashboard from "./sidebar-link";
 
 const SidebarDashboard = ({ children }: { children: React.ReactNode }) => {
   const pathname = usePathname();
