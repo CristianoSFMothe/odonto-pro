@@ -1,7 +1,9 @@
-import getSession from "@/lib/getSession";
 import { redirect } from "next/navigation";
-import { getUserData } from "./_data-access/get-info-user";
+
+import getSession from "@/lib/getSession";
+
 import ProfileContent from "./_components/profile";
+import { getUserData } from "./_data-access/get-info-user";
 
 const Profile = async () => {
   const session = await getSession();

@@ -1,9 +1,11 @@
 "use server";
 
-import { auth } from "@/lib/auth";
-import prisma from "@/lib/prisma";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+
+import { auth } from "@/lib/auth";
+import prisma from "@/lib/prisma";
+import { normalizeTimes } from "@/lib/time-slots";
 
 const formSchema = z.object({
   name: z.string().min(1, { message: "O nome é obrigatório" }),
@@ -42,7 +44,7 @@ export const updateProfile = async (formData: FormSchema) => {
         phone: formData.phone,
         status: formData.status,
         timeZone: formData.timeZone,
-        times: formData.times || [],
+        times: normalizeTimes(formData.times),
       },
     });
 

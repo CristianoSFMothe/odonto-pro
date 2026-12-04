@@ -35,7 +35,7 @@ export function useProfileForm({
       name: name || "",
       address: address || "",
       phone: phone || "",
-      status: status ? "Ativo" : "Inativo",
+      status: status ? "active" : "inactive",
       timeZone: timeZone || "",
     },
   });

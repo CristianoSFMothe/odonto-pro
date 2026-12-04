@@ -1,26 +1,14 @@
 "use client";
 
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-} from "@/components/ui/form";
-import { ProfileFormData, useProfileForm } from "./profile-form";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ArrowRight } from "lucide-react";
 import Image from "next/image";
-import imgTest from "../../../../../../public/foto1.png";
-import { Separator } from "@/components/ui/separator";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Label } from "@/components/ui/label";
+import { useRouter } from "next/navigation";
+import { signOut, useSession } from "next-auth/react";
+import { useState } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -29,29 +17,40 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { ArrowRight } from "lucide-react";
-import { useState } from "react";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { generateTimeSlots, normalizeTimes } from "@/lib/time-slots";
 import { cn } from "@/lib/utils";
-import type { Prisma } from "@/generated/prisma/browser";
-import { updateProfile } from "../_actions/update-profile";
-import { toast } from "sonner";
-import { formatPhone, extractPhoneNumber } from "@/utils/formatPhone";
-import { signOut, useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { extractPhoneNumber, formatPhone } from "@/utils/formatPhone";
 
-type UserWithSubscription = Prisma.UserGetPayload<{
-  include: { subscription: true };
-}>;
+import imgTest from "../../../../../../public/foto1.png";
+import { updateProfile } from "../_actions/update-profile";
+import type { ProfileUser } from "../_data-access/get-info-user";
+import { ProfileFormData, useProfileForm } from "./profile-form";
 
 interface ProfileContentProp {
-  user: UserWithSubscription;
+  user: ProfileUser;
 }
 
 const ProfileContent = ({ user }: ProfileContentProp) => {
   const router = useRouter();
-  const [selectedHours, setSelectedHours] = useState<string[]>(
-    user.times ?? [],
+  const [selectedHours, setSelectedHours] = useState<string[]>(() =>
+    normalizeTimes(user.times ?? []),
   );
   const [dialogIsOpen, setDialogIsOpen] = useState(false);
   const { update } = useSession();
@@ -64,24 +63,8 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
     timeZone: user.timeZone,
   });
 
-  // TODO 1: Refatorar para um arquivo separado
-  const generateTimeSlots = (): string[] => {
-    const hours: string[] = [];
-
-    for (let i = 8; i <= 24; i++) {
-      for (let j = 0; j < 2; j++) {
-        const hour = i.toString().padStart(2, "0");
-        const minute = (j * 30).toString().padStart(2, "0");
-        hours.push(`${hour}:${minute}h`);
-      }
-    }
-
-    return hours;
-  };
-
   const hours = generateTimeSlots();
 
-  // TODO 2: Refatorar para um arquivo separado
   const toggleHour = (hour: string) => {
     setSelectedHours((prev) =>
       prev.includes(hour)
@@ -90,7 +73,6 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
     );
   };
 
-  // TODO 3: Refatorar para um arquivo separado
   const timeZones = Intl.supportedValuesOf("timeZone").filter(
     (zone) =>
       zone.startsWith("America/Araguaina") ||
@@ -111,7 +93,6 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
       zone.startsWith("America/Sao_Paulo"),
   );
 
-  // TODO 4: Refatorar para um arquivo separado
   const onSubmit = async (values: ProfileFormData) => {
     const extractValue = extractPhoneNumber(values.phone || "");
 
@@ -240,7 +221,7 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
                       <FormControl>
                         <Select
                           onValueChange={field.onChange}
-                          defaultValue={field.value ? "active" : "inactive"}
+                          defaultValue={field.value}
                         >
                           <SelectTrigger>
                             <SelectValue placeholder="Selecione o status da clinica" />
