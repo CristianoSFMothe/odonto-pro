@@ -2,7 +2,7 @@ import { DefaultSession } from "next-auth";
 
 declare module "next-auth" {
   interface Session {
-    use: User & DefaultSession["user"];
+    user: User & DefaultSession["user"];
   }
 }
 
