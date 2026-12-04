@@ -13,7 +13,6 @@ interface User {
   emailVerified?: null | string | boolean;
   image?: string;
   stripe_customer_id?: string;
-  times: string[];
   address?: string;
   phone?: string;
   status: boolean;

@@ -1,4 +1,4 @@
-import { SLOT_DURATION_MINUTES } from "./blocked-slots";
+import { SLOT_DURATION_MINUTES } from "./schedule-slots";
 
 export const FIRST_SLOT = "06:00";
 export const LAST_SLOT = "23:00";

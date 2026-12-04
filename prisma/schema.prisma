@@ -89,12 +89,28 @@ model User {
   status             Boolean   @default(true)
   timeZone           String?
   stripe_customer_id String?
-  times              String[]  @default([])
+
+  // Dados da clínica exibidos no perfil e na página pública
+  cnpj           String?
+  legalName      String? // razão social
+  contactEmail   String? // e-mail de contato da clínica (diferente do e-mail de login)
+  responsibleCro String? // CRO do responsável técnico
+  cep            String?
+  number         String?
+  complement     String?
+  neighborhood   String?
+  city           String?
+  state          String? // UF
+  brandColor     String? // cor principal da página pública, "#rrggbb"; null = cor padrão do sistema
+
+  // Substituído por OpeningHour. Mantido só para não perder dados já gravados; não é mais lido pelo código.
+  times String[] @default([])
 
   subscription Subscription?
   services     Service[]
   reminders    Reminder[]
   appointments Appointment[]
+  openingHours OpeningHour[]
 
   accounts      Account[]
   sessions      Session[]
@@ -105,6 +121,24 @@ model User {
   updatedAt DateTime @updatedAt
 
   @@map("users")
+}
+
+// Um registro por intervalo de atendimento. Um dia pode ter vários (ex.: manhã e tarde).
+// Dia sem registros = fechado.
+model OpeningHour {
+  id        String @id @default(uuid())
+  weekday   Int // 0 = domingo ... 6 = sábado
+  startTime String // "HH:MM"
+  endTime   String // "HH:MM", sempre depois de startTime
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, weekday])
+  @@map("opening_hours")
 }
 
 model Account {

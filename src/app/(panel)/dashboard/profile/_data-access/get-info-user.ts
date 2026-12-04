@@ -5,15 +5,30 @@ interface GetUserDataProps {
   userId: string;
 }
 
+// Apenas o que o perfil usa. O e-mail de login (email) não entra aqui.
 const profileUserSelect = {
   id: true,
   name: true,
   image: true,
-  address: true,
-  phone: true,
   status: true,
   timeZone: true,
-  times: true,
+  legalName: true,
+  cnpj: true,
+  responsibleCro: true,
+  contactEmail: true,
+  phone: true,
+  cep: true,
+  address: true,
+  number: true,
+  complement: true,
+  neighborhood: true,
+  city: true,
+  state: true,
+  brandColor: true,
+  openingHours: {
+    select: { weekday: true, startTime: true, endTime: true },
+    orderBy: [{ weekday: "asc" }, { startTime: "asc" }],
+  },
 } satisfies Prisma.UserSelect;
 
 export type ProfileUser = Prisma.UserGetPayload<{

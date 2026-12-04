@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { getBlockedSlots } from "@/lib/blocked-slots";
+import { getBlockedMinutes } from "@/lib/blocked-slots";
 import prisma from "@/lib/prisma";
+import { minutesToTime } from "@/lib/schedule-slots";
+
+const NOT_FOUND_RESPONSE = {
+  error: "Nenhum agendamento encontrado",
+};
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
@@ -10,53 +15,30 @@ export async function GET(request: NextRequest) {
   const dateParam = searchParams.get("date");
 
   if (!userId || userId === "null" || !dateParam || dateParam === "null") {
-    return NextResponse.json(
-      {
-        error: "Nenhum agendamento encontrado",
-      },
-      {
-        status: 400,
-      },
-    );
+    return NextResponse.json(NOT_FOUND_RESPONSE, { status: 400 });
   }
 
   try {
     const [year, month, day] = dateParam.split("-").map(Number);
     const date = new Date(year, month - 1, day);
 
-    const user = await prisma.user.findFirst({
-      where: {
-        id: userId,
-      },
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
     });
 
     if (!user) {
-      return NextResponse.json(
-        {
-          error: "Nenhum agendamento encontrado",
-        },
-        {
-          status: 400,
-        },
-      );
+      return NextResponse.json(NOT_FOUND_RESPONSE, { status: 400 });
     }
 
-    const blockedTimes = await getBlockedSlots(prisma, {
-      userId,
-      times: user.times,
-      date,
-    });
+    const blockedMinutes = await getBlockedMinutes(prisma, { userId, date });
+    const blockedTimes = Array.from(new Set(blockedMinutes))
+      .sort((a, b) => a - b)
+      .map(minutesToTime);
 
     return NextResponse.json(blockedTimes);
   } catch (err) {
-    console.log(err);
-    return NextResponse.json(
-      {
-        error: "Nenhum agendamento encontrado",
-      },
-      {
-        status: 400,
-      },
-    );
+    console.error(err);
+    return NextResponse.json(NOT_FOUND_RESPONSE, { status: 400 });
   }
 }
