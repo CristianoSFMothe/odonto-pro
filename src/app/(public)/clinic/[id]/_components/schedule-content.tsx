@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
-import Image from "next/image";
-import imgTest from "../../../../../../public/foto1.png";
 import { MapPin } from "lucide-react";
-import { useAppointmentForm, AppointmentFormData } from "./schedule-form";
+import Image from "next/image";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -15,7 +15,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { formatPhone } from "@/utils/formatPhone";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -23,22 +23,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Prisma } from "@/generated/prisma/client";
-import DateTimePicker from "./date-pick";
-import { Label } from "@/components/ui/label";
-import { ScheduleTimeList } from "./schedule-time-list";
-import { createAppointment } from "../_actions/create-appointment";
-import { toast } from "sonner";
+import { formatPhone } from "@/utils/formatPhone";
 
-type UserWithServiceAndSubscription = Prisma.UserGetPayload<{
-  include: {
-    subscription: true;
-    services: true;
-  };
-}>;
+import imgTest from "../../../../../../public/foto1.png";
+import { createNewAppointment } from "../_actions/create-appointment";
+import type { ClinicForSchedule } from "../_data-access/get-info-schedule";
+import DateTimePicker from "./date-pick";
+import { AppointmentFormData, useAppointmentForm } from "./schedule-form";
+import { ScheduleTimeList } from "./schedule-time-list";
 
 interface ScheduleContentProps {
-  clinic: UserWithServiceAndSubscription;
+  clinic: ClinicForSchedule;
 }
 
 export interface TimeSlot {
@@ -52,69 +47,82 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
 
   const selectedDate = watch("date");
   const selectedServiceId = watch("serviceId");
+  const selectedService = clinic.services.find(
+    (service) => service.id === selectedServiceId,
+  );
 
   const [selectedTime, setSelectedTime] = useState("");
   const [availableTimeSlots, setAvailableTimeSlots] = useState<TimeSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
+
   const [blockedTimes, setBlockedTimes] = useState<string[]>([]);
 
-  const isSubmitDisabled =
-    !watch("name") || !watch("email") || !watch("phone") || !watch("date");
+  const buildTimeSlots = useCallback(
+    (blocked: string[]) =>
+      (clinic.times || []).map((time) => ({
+        time,
+        available: !blocked.includes(time),
+      })),
+    [clinic.times],
+  );
 
-  const normalizeTestId = (value: string) =>
-    value
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase()
-      .trim()
-      .replace(/\s+/g, "-")
-      .replace(/[^a-z0-9-]/g, "");
-
-  const fetchBlockedTimes = useCallback(
-    async (date: Date): Promise<string[]> => {
+  const loadAvailableTimeSlots = useCallback(
+    async (date: Date) => {
       setLoadingSlots(true);
 
       try {
-        const dateString = date.toISOString().split("T")[0];
+        const dateString = [
+          date.getFullYear(),
+          String(date.getMonth() + 1).padStart(2, "0"),
+          String(date.getDate()).padStart(2, "0"),
+        ].join("-");
 
         const response = await fetch(
-          `${process.env.NEXT_PUBLIC_URL}/api/schedule/get-appointments?userId=${clinic.id}&date=${dateString}`,
+          `/api/schedule/get-appointments?userId=${clinic.id}&date=${dateString}`,
         );
-
         const json = await response.json();
-        setLoadingSlots(false);
+        const blocked = Array.isArray(json) ? json : [];
+        const finalSlots = buildTimeSlots(blocked);
 
-        return json;
+        setBlockedTimes(blocked);
+        setAvailableTimeSlots(finalSlots);
       } catch (err) {
         console.log(err);
+        setBlockedTimes([]);
+        setAvailableTimeSlots(buildTimeSlots([]));
+      } finally {
         setLoadingSlots(false);
-        return [];
       }
     },
-    [clinic.id],
+    [buildTimeSlots, clinic.id],
   );
 
   useEffect(() => {
     if (selectedDate) {
-      fetchBlockedTimes(selectedDate).then((blocked) => {
-        setBlockedTimes(blocked);
-
-        const times = clinic.times || [];
-
-        const finalSlots = times.map((time) => ({
-          time,
-          available: !blocked.includes(time),
-        }));
-
-        setAvailableTimeSlots(finalSlots);
-      });
+      void loadAvailableTimeSlots(selectedDate);
     }
-  }, [selectedDate, clinic.times, fetchBlockedTimes, selectedTime]);
+  }, [loadAvailableTimeSlots, selectedDate]);
 
-  const handleRegisterAppointment = async (formData: AppointmentFormData) => {
-    if (!selectedTime) return;
+  useEffect(() => {
+    if (!selectedTime) {
+      return;
+    }
 
-    const response = await createAppointment({
+    const stillAvailable = availableTimeSlots.find(
+      (slot) => slot.time === selectedTime && slot.available,
+    );
+
+    if (!stillAvailable) {
+      setSelectedTime("");
+    }
+  }, [availableTimeSlots, selectedTime]);
+
+  async function handleRegisterAppointment(formData: AppointmentFormData) {
+    if (!selectedTime) {
+      return;
+    }
+
+    const response = await createNewAppointment({
       name: formData.name,
       email: formData.email,
       phone: formData.phone,
@@ -129,69 +137,38 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
       return;
     }
 
-    toast.success("Agendamento realizado com sucesso!");
-    form.reset();
+    toast.success("Consulta agendada com sucesso!");
+    await loadAvailableTimeSlots(formData.date);
+    form.reset({
+      name: "",
+      email: "",
+      phone: "",
+      serviceId: "",
+      date: formData.date,
+    });
     setSelectedTime("");
-  };
+  }
 
   return (
-    <div
-      className="page-schedule flex min-h-screen flex-col"
-      data-testid="page-schedule"
-      data-page="schedule"
-    >
-      <div
-        className="banner-schedule h-32 bg-emerald-500"
-        data-testid="banner-schedule"
-      />
+    <div className="flex min-h-screen flex-col">
+      <div className="h-32 bg-emerald-500" />
 
-      <section
-        className="section-clinic container mx-auto -mt-16 px-4"
-        data-testid="section-clinic"
-        data-section="clinic"
-        aria-label="Informações da clínica"
-      >
-        <div
-          className="clinic-container mx-auto max-w-2xl"
-          data-testid="clinic-container"
-        >
-          <article
-            className="clinic-info flex flex-col items-center"
-            data-testid="clinic-info"
-          >
-            <div
-              className="clinic-image relative mb-8 h-48 w-48 overflow-hidden rounded-full border-4 border-white"
-              data-testid="clinic-image"
-            >
+      <section className="container mx-auto -mt-16 px-4">
+        <div className="mx-auto max-w-2xl">
+          <article className="flex flex-col items-center">
+            <div className="relative mb-8 h-48 w-48 overflow-hidden rounded-full border-4 border-white">
               <Image
                 src={clinic.image ? clinic.image : imgTest}
                 alt="Foto da clinica"
-                className="clinic-image-content object-cover"
-                data-testid="clinic-image-content"
+                className="object-cover"
                 fill
               />
             </div>
 
-            <h1
-              className="clinic-name mb-2 text-2xl font-bold"
-              data-testid="clinic-name"
-            >
-              {clinic.name}
-            </h1>
-
-            <div
-              className="clinic-address flex items-center gap-1"
-              data-testid="clinic-address"
-            >
-              <MapPin
-                className="clinic-address-icon h-5 w-5"
-                data-testid="clinic-address-icon"
-                aria-hidden="true"
-              />
-              <span
-                className="clinic-address-text"
-                data-testid="clinic-address-text"
-              >
+            <h1 className="mb-2 text-2xl font-bold">{clinic.name}</h1>
+            <div className="flex items-center gap-1">
+              <MapPin className="h-5 w-5" />
+              <span>
                 {clinic.address ? clinic.address : "Endereço não informado"}
               </span>
             </div>
@@ -199,52 +176,28 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
         </div>
       </section>
 
-      <section
-        className="section-schedule-form mx-auto mt-6 w-full max-w-2xl"
-        data-testid="section-schedule-form"
-        data-section="schedule-form"
-        aria-label="Formulário de agendamento"
-      >
+      <section className="mx-auto mt-6 w-full max-w-2xl">
         <Form {...form}>
           <form
             onSubmit={form.handleSubmit(handleRegisterAppointment)}
-            className="form-schedule mx-2 space-y-6 rounded-md border bg-white p-6 shadow-sm"
-            data-testid="form-schedule"
-            data-status={clinic.status ? "open" : "closed"}
+            className="mx-2 space-y-6 rounded-md border bg-white p-6 shadow-sm"
           >
             <FormField
               control={form.control}
               name="name"
               render={({ field }) => (
-                <FormItem
-                  className="field-name my-2"
-                  data-testid="field-name"
-                  data-field="name"
-                >
-                  <FormLabel
-                    className="label-name font-semibold"
-                    data-testid="label-name"
-                    htmlFor="name"
-                  >
+                <FormItem className="my-2">
+                  <FormLabel className="font-semibold">
                     Nome completo:
                   </FormLabel>
                   <FormControl>
                     <Input
                       id="name"
-                      aria-label="Nome completo"
-                      aria-describedby="message-name"
-                      data-testid="input-name"
-                      data-field="name"
-                      className="input-name"
                       placeholder="Digite seu nome completo..."
                       {...field}
                     />
                   </FormControl>
-                  <FormMessage
-                    id="message-name"
-                    className="message-name"
-                    data-testid="message-name"
-                  />
+                  <FormMessage />
                 </FormItem>
               )}
             />
@@ -253,35 +206,16 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
               control={form.control}
               name="email"
               render={({ field }) => (
-                <FormItem
-                  className="field-email my-2"
-                  data-testid="field-email"
-                  data-field="email"
-                >
-                  <FormLabel
-                    className="label-email font-semibold"
-                    data-testid="label-email"
-                    htmlFor="email"
-                  >
-                    Email:
-                  </FormLabel>
+                <FormItem className="my-2">
+                  <FormLabel className="font-semibold">Email:</FormLabel>
                   <FormControl>
                     <Input
                       id="email"
-                      aria-label="Email"
-                      aria-describedby="message-email"
-                      data-testid="input-email"
-                      data-field="email"
-                      className="input-email"
                       placeholder="Digite seu email..."
                       {...field}
                     />
                   </FormControl>
-                  <FormMessage
-                    id="message-email"
-                    className="message-email"
-                    data-testid="message-email"
-                  />
+                  <FormMessage />
                 </FormItem>
               )}
             />
@@ -290,27 +224,12 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
               control={form.control}
               name="phone"
               render={({ field }) => (
-                <FormItem
-                  className="field-phone my-2"
-                  data-testid="field-phone"
-                  data-field="phone"
-                >
-                  <FormLabel
-                    className="label-phone font-semibold"
-                    data-testid="label-phone"
-                    htmlFor="phone"
-                  >
-                    Telefone:
-                  </FormLabel>
+                <FormItem className="my-2">
+                  <FormLabel className="font-semibold">Telefone:</FormLabel>
                   <FormControl>
                     <Input
                       {...field}
                       id="phone"
-                      aria-label="Telefone"
-                      aria-describedby="message-phone"
-                      data-testid="input-phone"
-                      data-field="phone"
-                      className="input-phone"
                       placeholder="(XX) XXXXX-XXXX"
                       onChange={(e) => {
                         const formattedValue = formatPhone(e.target.value);
@@ -318,11 +237,7 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
                       }}
                     />
                   </FormControl>
-                  <FormMessage
-                    id="message-phone"
-                    className="message-phone"
-                    data-testid="message-phone"
-                  />
+                  <FormMessage />
                 </FormItem>
               )}
             />
@@ -331,185 +246,83 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
               control={form.control}
               name="date"
               render={({ field }) => (
-                <FormItem
-                  className="field-date flex items-center gap-2 space-y-1"
-                  data-testid="field-date"
-                  data-field="date"
-                >
-                  <FormLabel
-                    className="label-date font-semibold"
-                    data-testid="label-date"
-                  >
+                <FormItem className="flex items-center gap-2 space-y-1">
+                  <FormLabel className="font-semibold">
                     Data do agendamento:
                   </FormLabel>
                   <FormControl>
                     <DateTimePicker
-                      initialDate={new Date()}
-                      className="input-date w-full rounded border p-2"
-                      data-testid="input-date"
-                      aria-label="Data do agendamento"
+                      value={field.value}
+                      className="w-full rounded border p-2"
                       onChange={(date) => {
                         if (date) {
                           field.onChange(date);
+                          setSelectedTime("");
                         }
                       }}
                     />
                   </FormControl>
-                  <FormMessage
-                    className="message-date"
-                    data-testid="message-date"
-                  />
+                  <FormMessage />
                 </FormItem>
               )}
-            />
-
-            <div
-              className="schedule-slots-status"
-              data-testid="schedule-slots-status"
-              data-loading={loadingSlots ? "true" : "false"}
-              data-selected-date={selectedDate ? "true" : "false"}
-              data-selected-service={selectedServiceId ? "true" : "false"}
-              data-blocked-times-count={blockedTimes.length}
-              data-available-times-count={availableTimeSlots.length}
-              data-selected-time={selectedTime || ""}
-              hidden
             />
 
             <FormField
               control={form.control}
               name="serviceId"
               render={({ field }) => (
-                <FormItem
-                  className="field-service"
-                  data-testid="field-service"
-                  data-field="service"
-                >
-                  <FormLabel
-                    className="label-service font-semibold"
-                    data-testid="label-service"
-                  >
+                <FormItem className="">
+                  <FormLabel className="font-semibold">
                     Selecione o serviço:
                   </FormLabel>
                   <FormControl>
-                    <Select onValueChange={field.onChange}>
-                      <SelectTrigger
-                        className="select-service"
-                        data-testid="select-service"
-                        aria-label="Selecione o serviço"
-                        data-selected={selectedServiceId ? "true" : "false"}
-                      >
+                    <Select
+                      value={field.value}
+                      onValueChange={(value) => {
+                        field.onChange(value);
+                        setSelectedTime("");
+                      }}
+                    >
+                      <SelectTrigger>
                         <SelectValue placeholder="Selecione um serviço" />
                       </SelectTrigger>
-
-                      <SelectContent
-                        className="select-service-options"
-                        data-testid="select-service-options"
-                      >
-                        {clinic.services.map((service) => {
-                          const normalizedServiceName = normalizeTestId(
-                            service.name,
-                          );
-
-                          return (
-                            <SelectItem
-                              key={service.id}
-                              value={service.id}
-                              className={`service-item service-item-${normalizedServiceName}`}
-                              data-testid={`service-item-${normalizedServiceName}`}
-                              data-service-id={service.id}
-                              data-service-name={normalizedServiceName}
-                              data-service-duration={service.duration}
-                            >
-                              {service.name} -{" "}
-                              {Math.floor(service.duration / 60)}h{" "}
-                              {service.duration % 60}min
-                            </SelectItem>
-                          );
-                        })}
+                      <SelectContent>
+                        {clinic.services.map((service) => (
+                          <SelectItem key={service.id} value={service.id}>
+                            {service.name} - {Math.floor(service.duration / 60)}
+                            h {service.duration % 60}min
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </FormControl>
-                  <FormMessage
-                    className="message-service"
-                    data-testid="message-service"
-                  />
+                  <FormMessage />
                 </FormItem>
               )}
             />
 
             {selectedServiceId && (
-              <div
-                className="field-available-times space-y-2"
-                data-testid="field-available-times"
-                data-field="available-times"
-                data-selected-service={selectedServiceId}
-              >
-                <Label
-                  className="label-available-times font-semibold"
-                  data-testid="label-available-times"
-                >
-                  Horários disponíveis:
-                </Label>
-
-                <div
-                  className="container-available-times rounded-lg bg-gray-100 p-4"
-                  data-testid="container-available-times"
-                  data-status={
-                    loadingSlots
-                      ? "loading"
-                      : availableTimeSlots.length === 0
-                        ? "empty"
-                        : "ready"
-                  }
-                  data-loading={loadingSlots ? "true" : "false"}
-                  data-available-times-count={availableTimeSlots.length}
-                  data-blocked-times-count={blockedTimes.length}
-                  data-selected-time={selectedTime || ""}
-                >
+              <div className="space-y-2">
+                <Label className="font-semibold">Horários disponíveis:</Label>
+                <div className="rounded-lg bg-gray-100 p-4">
                   {loadingSlots ? (
-                    <p
-                      className="message-available-times-loading"
-                      data-testid="message-available-times-loading"
-                      data-status="loading"
-                      aria-live="polite"
-                    >
-                      Carregando horários...
-                    </p>
+                    <p>Carregando horários...</p>
                   ) : availableTimeSlots.length === 0 ? (
-                    <p
-                      className="message-available-times-empty"
-                      data-testid="message-available-times-empty"
-                      data-status="empty"
-                      aria-live="polite"
-                    >
-                      Nenhum horário disponível
-                    </p>
+                    <p>Nenhum horário disponível</p>
                   ) : (
-                    <div
-                      className="list-available-times"
-                      data-testid="list-available-times"
-                      data-status="ready"
-                    >
-                      <ScheduleTimeList
-                        onSelectTime={(time) => setSelectedTime(time)}
-                        clinicTimes={clinic.times}
-                        blockedTimes={blockedTimes}
-                        availableTimeSlots={availableTimeSlots}
-                        selectedTime={selectedTime}
-                        selectedDate={selectedDate}
-                        requiredSlots={
-                          clinic.services.find(
-                            (service) => service.id === selectedServiceId,
-                          )
-                            ? Math.ceil(
-                                clinic.services.find(
-                                  (service) => service.id === selectedServiceId,
-                                )!.duration / 30,
-                              )
-                            : 1
-                        }
-                      />
-                    </div>
+                    <ScheduleTimeList
+                      onSelectTime={(time) => setSelectedTime(time)}
+                      clinicTimes={clinic.times}
+                      blockedTimes={blockedTimes}
+                      availableTimeSlots={availableTimeSlots}
+                      selectedTime={selectedTime}
+                      selectedDate={selectedDate}
+                      requiredSlots={
+                        selectedService
+                          ? Math.ceil(selectedService.duration / 30)
+                          : 1
+                      }
+                    />
                   )}
                 </div>
               </div>
@@ -518,22 +331,20 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
             {clinic.status ? (
               <Button
                 type="submit"
-                aria-label="Realizar agendamento"
-                data-testid="button-submit-schedule"
-                data-disabled={isSubmitDisabled ? "true" : "false"}
-                className="button-submit-schedule w-full bg-emerald-500 hover:bg-emerald-400"
-                disabled={isSubmitDisabled}
+                className="w-full bg-emerald-500 hover:bg-emerald-400"
+                disabled={
+                  !watch("name") ||
+                  !watch("email") ||
+                  !watch("phone") ||
+                  !watch("date") ||
+                  !selectedServiceId ||
+                  !selectedTime
+                }
               >
                 Realizar agendamento
               </Button>
             ) : (
-              <p
-                className="message-clinic-closed rounded-md bg-red-500 px-4 py-2 text-center text-white"
-                data-testid="message-clinic-closed"
-                data-status="closed"
-                role="alert"
-                aria-live="polite"
-              >
+              <p className="rounded-md bg-red-500 px-4 py-2 text-center text-white">
                 A clinica está fechada nesse momento.
               </p>
             )}

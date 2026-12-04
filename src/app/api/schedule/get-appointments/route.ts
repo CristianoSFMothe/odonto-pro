@@ -1,5 +1,7 @@
-import prisma from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
+
+import { getBlockedSlots } from "@/lib/blocked-slots";
+import prisma from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
@@ -20,8 +22,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const [year, month, day] = dateParam.split("-").map(Number);
-    const startDate = new Date(year, month - 1, day, 0, 0, 0);
-    const endDate = new Date(year, month - 1, day, 23, 59, 59, 999);
+    const date = new Date(year, month - 1, day);
 
     const user = await prisma.user.findFirst({
       where: {
@@ -40,36 +41,11 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const appointments = await prisma.appointment.findMany({
-      where: {
-        userId: userId,
-        appointmentDate: {
-          gte: startDate,
-          lte: endDate,
-        },
-      },
-      include: {
-        service: true,
-      },
+    const blockedTimes = await getBlockedSlots(prisma, {
+      userId,
+      times: user.times,
+      date,
     });
-
-    const blockedSlots = new Set<string>();
-
-    for (const apt of appointments) {
-      const requiredSlots = Math.ceil(apt.service.duration / 30);
-      const startIndex = user.times.indexOf(apt.time);
-
-      if (startIndex !== -1) {
-        for (let i = 0; i < requiredSlots; i++) {
-          const blockedSlot = user.times[startIndex + 1];
-          if (blockedSlot) {
-            blockedSlots.add(blockedSlot);
-          }
-        }
-      }
-    }
-
-    const blockedTimes = Array.from(blockedSlots);
 
     return NextResponse.json(blockedTimes);
   } catch (err) {

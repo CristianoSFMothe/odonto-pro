@@ -1,27 +1,39 @@
-"use server";
-
+import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
 
-export const getInfoSchedule = async ({ userId }: { userId: string }) => {
+const clinicForScheduleSelect = {
+  id: true,
+  name: true,
+  image: true,
+  address: true,
+  status: true,
+  times: true,
+  services: {
+    where: { status: true },
+    select: { id: true, name: true, duration: true },
+  },
+} satisfies Prisma.UserSelect;
+
+export type ClinicForSchedule = Prisma.UserGetPayload<{
+  select: typeof clinicForScheduleSelect;
+}>;
+
+export async function getInfoSchedule({
+  userId,
+}: {
+  userId: string;
+}): Promise<ClinicForSchedule | null> {
   try {
-    if (!userId) return null;
+    if (!userId) {
+      return null;
+    }
 
-    const user = await prisma.user.findFirst({
-      where: {
-        id: userId,
-      },
-      include: {
-        subscription: true,
-        services: {
-          where: {
-            status: true,
-          },
-        },
-      },
+    return await prisma.user.findUnique({
+      where: { id: userId },
+      select: clinicForScheduleSelect,
     });
-
-    if (!user) return null;
-
-    return user;
-  } catch (err) {}
-};
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}

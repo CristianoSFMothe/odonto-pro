@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import { getInfoSchedule } from "./_data-access/get-info-schedule";
+
 import { ScheduleContent } from "./_components/schedule-content";
+import { getInfoSchedule } from "./_data-access/get-info-schedule";
 
 export default async function SchedulePage({
   params,

@@ -5,27 +5,24 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 
 export const appointmentSchema = z.object({
-  name: z.string().trim().min(1, { message: "O nome é obrigatório" }),
-  email: z
-    .email({ message: "O email é invalido" })
-    .min(1, { message: "O email é obrigatório" })
-    .trim(),
-  phone: z.string().trim().min(1, { message: "O telefone é obrigatório" }),
+  name: z.string().min(1, "O nome é obrigatório"),
+  email: z.email("O email é obrigatório"),
+  phone: z.string().min(1, "O telefone é obrigatório"),
   date: z.date(),
-  serviceId: z.string().trim().min(1, { message: "O serviço é obrigatório" }),
+  serviceId: z.string().min(1, "O serviço é obrigatório"),
 });
 
 export type AppointmentFormData = z.infer<typeof appointmentSchema>;
 
-export const useAppointmentForm = () => {
+export function useAppointmentForm() {
   return useForm<AppointmentFormData>({
     resolver: zodResolver(appointmentSchema),
     defaultValues: {
       name: "",
       email: "",
       phone: "",
-      date: new Date(),
       serviceId: "",
+      date: new Date(),
     },
   });
-};
+}
