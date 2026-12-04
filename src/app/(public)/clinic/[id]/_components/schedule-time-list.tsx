@@ -25,8 +25,7 @@ export function ScheduleTimeList({
           key={slot.time}
           className={cn(
             "h-10 select-none",
-            selectedTime === slot.time &&
-              "border-2 border-emerald-500 text-primary",
+            selectedTime === slot.time && "border-2 border-brand text-brand",
             !slot.enabled && "cursor-not-allowed opacity-50",
           )}
           disabled={!slot.enabled}

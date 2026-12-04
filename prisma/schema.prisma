@@ -101,6 +101,7 @@ model User {
   neighborhood   String?
   city           String?
   state          String? // UF
+  brandColor     String? // cor principal da página pública, "#rrggbb"; null = cor padrão do sistema
 
   // Substituído por OpeningHour. Mantido só para não perder dados já gravados; não é mais lido pelo código.
   times String[] @default([])

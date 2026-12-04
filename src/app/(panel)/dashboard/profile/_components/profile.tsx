@@ -35,6 +35,7 @@ import imgTest from "../../../../../../public/foto1.png";
 import { updateProfile } from "../_actions/update-profile";
 import type { ProfileUser } from "../_data-access/get-info-user";
 import { useProfileForm } from "./profile-form";
+import { ProfileBrandEditor } from "./profile-brand-editor";
 import { ProfileScheduleEditor } from "./profile-schedule-editor";
 
 const UF_OPTIONS = [
@@ -321,6 +322,13 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
                 description="Cada dia tem seus horários. Use mais de um intervalo para pausas, como almoço."
               >
                 <ProfileScheduleEditor control={form.control} />
+              </Section>
+
+              <Section
+                title="Aparência da página pública"
+                description="Cor principal da página de agendamento que seus pacientes veem."
+              >
+                <ProfileBrandEditor control={form.control} />
               </Section>
 
               <Section title="Agendamento">

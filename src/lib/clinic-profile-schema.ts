@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isValidHexColor } from "@/lib/brand-theme";
 import { isValidTime, timeToMinutes } from "@/lib/schedule-slots";
 
 const CNPJ_PATTERN = /^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$/;
@@ -60,6 +61,10 @@ export const clinicProfileSchema = z
       .trim()
       .refine((value) => value === "" || UF_PATTERN.test(value), "UF inválida"),
     status: z.boolean(),
+    brandColor: z
+      .string()
+      .trim()
+      .refine(isValidHexColor, "Use uma cor no formato #rrggbb"),
     timeZone: z.string().min(1, "O fuso horário é obrigatório"),
     schedule: z.array(openingDaySchema).length(7),
   })

@@ -30,6 +30,7 @@ import {
   SLOT_DURATION_MINUTES,
   timeToMinutes,
 } from "@/lib/schedule-slots";
+import { buildBrandStyle, DEFAULT_BRAND_COLOR } from "@/lib/brand-theme";
 import { formatPhone } from "@/utils/formatPhone";
 
 import imgTest from "../../../../../../public/foto1.png";
@@ -176,9 +177,12 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
     setSelectedTime("");
   }
 
+  // Variáveis --brand e --brand-foreground da clínica; os componentes filhos usam bg-brand etc.
+  const brandStyle = buildBrandStyle(clinic.brandColor ?? DEFAULT_BRAND_COLOR);
+
   return (
-    <div className="flex min-h-screen flex-col">
-      <div className="h-32 bg-emerald-500" />
+    <div className="flex min-h-screen flex-col" style={brandStyle}>
+      <div className="h-32 bg-brand" />
 
       <section className="container mx-auto -mt-16 px-4">
         <div className="mx-auto max-w-2xl">
@@ -350,7 +354,7 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
             {clinic.status ? (
               <Button
                 type="submit"
-                className="w-full bg-emerald-500 hover:bg-emerald-400"
+                className="w-full bg-brand text-brand-foreground hover:opacity-90"
                 disabled={
                   !watch("name") ||
                   !watch("email") ||

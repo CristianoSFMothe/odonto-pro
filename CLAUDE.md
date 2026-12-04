@@ -80,6 +80,7 @@ src/
                            buildSlotOptions...). Sem dependências de servidor: usada no cliente e na action
     blocked-slots.ts       getBlockedMinutes / getDayRange (servidor: agendamentos do dia)
     clinic-profile-schema.ts  schema zod do perfil (form e action compartilham), com validação de intervalos
+    brand-theme.ts         cor da marca: presets, DEFAULT_BRAND_COLOR, contraste, buildBrandStyle (variáveis --brand)
     time-slots.ts          OBSOLETO (ver Dívidas): não é mais importado
     utils.ts               cn()
   utils/                   convertCurrency.ts, formatCurrency.ts, formatPhone.ts, formatCnpj.ts, formatCep.ts
@@ -138,6 +139,8 @@ Regras de negócio que devem sair como `{ error }` mesmo dentro de transação: 
 ### Estilo
 
 - **Tailwind only**: classes utilitárias, com `cn()` de `src/lib/utils.ts` para condicionais. Sem CSS inline (`style={{}}`) e sem styled-components.
+- **Exceção de cor dinâmica**: a cor da clínica não existe em tempo de build, então é passada por variável CSS (`buildBrandStyle` em `src/lib/brand-theme.ts`, no `style` do wrapper). Os componentes usam só tokens: `bg-brand`, `text-brand`, `text-brand-foreground`, `border-brand`. Não escreva a cor à mão em classes nem em `style` fora desse helper; a única outra exceção é a bolinha de cada preset no editor de aparência.
+- Cor da marca: `brandColor` no `User` (`#rrggbb`, nulo = `DEFAULT_BRAND_COLOR`). O texto sobre a marca é escolhido por contraste (`getForegroundColor`); presets ficam em `BRAND_PRESETS`.
 - Novos tokens de cor ou raio vão em `tailwind.config.ts` (que usa CSS variables definidas em `src/app/globals.css`) antes de serem usados.
 - Componentes shadcn: adicione pela CLI (`components.json`) e não edite o primitivo sem necessidade. Componentes de feature ficam em `_components/`, não em `src/components/ui/`.
 
@@ -164,7 +167,7 @@ Regras de negócio que devem sair como `{ error }` mesmo dentro de transação: 
 - **Service** pertence ao User. `status=false` é soft delete: toda leitura pública filtra `status: true`.
 - **Appointment** guarda `appointmentDate` (DateTime, dia à meia-noite local), `time` (`"HH:MM"` do slot inicial), `name`, `email`, `phone`, `serviceId` e `userId`. Não há campo de status (confirmado ou cancelado).
 - **Subscription** (1:1 com User; `plan` = `BASIC` | `PROFESSIONAL`, `priceId`, `status` string) e **Reminder** pertencem ao User. Cobrança com Stripe ainda não está implementada: só o campo existe.
-- Migrations existentes: `20251230144721_add_tables`, `20251230145314_alter_table_user`, `20251230220046_alter_database`, `20261204005559_normalize_time_slots`, `20261204013826_clinic_profile_opening_hours`. **Nunca edite migration já aplicada**; crie uma nova.
+- Migrations existentes: `20251230144721_add_tables`, `20251230145314_alter_table_user`, `20251230220046_alter_database`, `20261204005559_normalize_time_slots`, `20261204013826_clinic_profile_opening_hours`, `20261204015245_user_brand_color`. **Nunca edite migration já aplicada**; crie uma nova.
 - O banco é **remoto** (Neon, `neondb`), não local. `prisma migrate dev` aplica no banco de verdade: revise o SQL com `--create-only` antes.
 
 ## Fluxo de agendamento

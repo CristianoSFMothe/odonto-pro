@@ -24,6 +24,7 @@ const profileUserSelect = {
   neighborhood: true,
   city: true,
   state: true,
+  brandColor: true,
   openingHours: {
     select: { weekday: true, startTime: true, endTime: true },
     orderBy: [{ weekday: "asc" }, { startTime: "asc" }],

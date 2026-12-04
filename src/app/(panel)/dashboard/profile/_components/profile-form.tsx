@@ -7,6 +7,7 @@ import {
   type ClinicProfileFormValues,
   clinicProfileSchema,
 } from "@/lib/clinic-profile-schema";
+import { DEFAULT_BRAND_COLOR } from "@/lib/brand-theme";
 import { formatCep } from "@/utils/formatCep";
 import { formatCnpj } from "@/utils/formatCnpj";
 import { formatPhone } from "@/utils/formatPhone";
@@ -34,6 +35,7 @@ export function buildProfileFormDefaults(
     state: user.state ?? "",
     status: user.status,
     timeZone: user.timeZone ?? "",
+    brandColor: user.brandColor ?? DEFAULT_BRAND_COLOR,
     schedule: Array.from({ length: 7 }, (_, weekday) => {
       const intervals = user.openingHours
         .filter((hour) => hour.weekday === weekday)

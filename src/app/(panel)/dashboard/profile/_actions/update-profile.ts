@@ -63,6 +63,7 @@ export const updateProfile = async (formData: ClinicProfileFormValues) => {
           state: orNull(data.state),
           status: data.status,
           timeZone: data.timeZone,
+          brandColor: data.brandColor,
         },
       });
 
