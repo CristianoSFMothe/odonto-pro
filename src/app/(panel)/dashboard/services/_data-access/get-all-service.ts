@@ -1,5 +1,3 @@
-"use server";
-
 import prisma from "@/lib/prisma";
 
 export const getAllServices = async (userId: string) => {
@@ -20,7 +18,7 @@ export const getAllServices = async (userId: string) => {
     return {
       data: services,
     };
-  } catch (error) {
+  } catch {
     return {
       error: "Falha ao buscar os serviços da clínica",
     };
