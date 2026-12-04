@@ -58,15 +58,17 @@ src/
         _actions/          create-appointment.ts (createNewAppointment)
         _data-access/      get-info-schedule.ts (getInfoSchedule, tipo ClinicForSchedule)
         _components/       schedule-content.tsx (client), schedule-form.tsx (hook RHF),
-                           schedule-time-list.tsx, schedule-utils.ts, date-pick.tsx
+                           schedule-time-list.tsx, date-pick.tsx
     (panel)/dashboard/     painel autenticado do dono
       layout.tsx           envolve tudo em SidebarDashboard
       page.tsx, plans/     (plans é placeholder, protegido por getSession)
-      profile/             _actions/update-profile.ts, _data-access/get-info-user.ts (getUserData, tipo ProfileUser), _components/
+      profile/             _actions/update-profile.ts, _data-access/get-info-user.ts (getUserData, tipo ProfileUser)
+        _components/       profile.tsx (client), profile-form.tsx (hook RHF e valores iniciais),
+                           profile-schedule-editor.tsx (funcionamento por dia da semana)
       services/            _actions/{create,update,delete}-service.ts, _data-access/get-all-service.ts, _components/
     api/
       auth/[...nextauth]/  handlers do Auth.js
-      schedule/get-appointments/route.ts   GET ?userId=&date=YYYY-MM-DD → string[] de horários bloqueados
+      schedule/get-appointments/route.ts   GET ?userId=&date=YYYY-MM-DD → string[] de horários "HH:MM" bloqueados
   components/
     ui/                    primitivos shadcn (gerados via components.json)
     session-auth.tsx       SessionProvider
@@ -74,11 +76,14 @@ src/
     auth.ts                NextAuth(PrismaAdapter, GitHub) → exporta handlers, signIn, signOut, auth
     getSession.ts          reexporta auth
     prisma.ts              singleton do PrismaClient (cache em global fora de produção)
-    blocked-slots.ts       getBlockedSlots / getDayRange / SLOT_DURATION_MINUTES (usado pela rota e pela action)
-    time-slots.ts          generateTimeSlots / normalizeTimes / FIRST_SLOT–LAST_SLOT (perfil e updateProfile)
+    schedule-slots.ts      regras de horário por dia (SLOT_DURATION_MINUTES, getDaySlots, isSlotSequenceAvailable,
+                           buildSlotOptions...). Sem dependências de servidor: usada no cliente e na action
+    blocked-slots.ts       getBlockedMinutes / getDayRange (servidor: agendamentos do dia)
+    clinic-profile-schema.ts  schema zod do perfil (form e action compartilham), com validação de intervalos
+    time-slots.ts          OBSOLETO (ver Dívidas): não é mais importado
     utils.ts               cn()
-  utils/                   convertCurrency.ts, formatCurrency.ts, formatPhone.ts
-types/next-auth.d.ts       augmentation de Session.user (id, times, status, stripe_customer_id...)
+  utils/                   convertCurrency.ts, formatCurrency.ts, formatPhone.ts, formatCnpj.ts, formatCep.ts
+types/next-auth.d.ts       augmentation de Session.user (id, status, stripe_customer_id...)
 prisma/schema.prisma       modelo de domínio; migrations em prisma/migrations
 ```
 
@@ -125,8 +130,10 @@ Regras de negócio que devem sair como `{ error }` mesmo dentro de transação: 
 ### Dinheiro, duração e horários
 
 - `Service.price` é **Int em centavos**. Exiba com `formatCurrency(price / 100)` e converta a entrada com `convertRealToCents`.
-- `Service.duration` é em **minutos**. Slots têm **30 min**: um serviço ocupa `Math.ceil(duration / 30)` slots consecutivos. Use `SLOT_DURATION_MINUTES` de `src/lib/blocked-slots.ts` em vez de repetir `30`.
-- `User.times` é a lista `"HH:MM"` de horários de atendimento da clínica, em ordem. A sequência de um serviço é `User.times[i..i+n-1]`. Os horários selecionáveis vão de `06:00` a `23:00` (`FIRST_SLOT`/`LAST_SLOT` em `src/lib/time-slots.ts`), e `updateProfile` sempre grava via `normalizeTimes` (sem sufixo "h", sem duplicados, dentro do intervalo). Nunca grave `times` sem passar por ela.
+- `Service.duration` é em **minutos**. Slots têm **30 min**: um serviço ocupa `Math.ceil(duration / 30)` slots consecutivos. Use `SLOT_DURATION_MINUTES` de `src/lib/schedule-slots.ts` em vez de repetir `30`.
+- **Horário de funcionamento é por dia da semana**: `OpeningHour` (`weekday` 0=domingo … 6=sábado, `startTime`, `endTime` em `"HH:MM"`). Um dia pode ter até 3 intervalos (ex.: manhã e tarde). Dia sem registros = fechado. Os slots de um dia saem de `getDaySlots(getIntervalsForWeekday(...))`: um slot de 30 min só entra se cabe inteiro no intervalo.
+- Um serviço só cabe se os `n` slots consecutivos existem no dia **e** estão livres. Um intervalo de almoço (sem slots entre eles) quebra a sequência: `isSlotSequenceAvailable` cuida disso. Nunca calcule sequência por índice de array.
+- `updateProfile` troca todos os `OpeningHour` do usuário numa transação (`deleteMany` + `createMany`) só com os dias abertos. Valide sempre com `clinicProfileSchema`, que também checa início < fim e sobreposição.
 
 ### Estilo
 
@@ -151,23 +158,26 @@ Regras de negócio que devem sair como `{ error }` mesmo dentro de transação: 
 
 ## Modelo de domínio (`prisma/schema.prisma`)
 
-- **User** = clínica ou profissional. Tem os campos do Auth.js (relações `accounts`, `sessions`, `Authenticator`), mais `address`, `phone`, `timeZone`, `times String[]`, `status Boolean` (clínica aberta ou fechada) e `stripe_customer_id`.
+- **User** = clínica ou profissional. Tem os campos do Auth.js (relações `accounts`, `sessions`, `Authenticator`), mais `status Boolean` (clínica aberta ou fechada), `timeZone`, `stripe_customer_id` e os dados da clínica: `legalName` (razão social), `cnpj`, `responsibleCro` (CRO), `contactEmail` (contato, diferente do e-mail de login), `phone`, `cep`, `address` (logradouro), `number`, `complement`, `neighborhood`, `city`, `state` (UF). Os horários ficam em `openingHours`.
+- **OpeningHour** (`opening_hours`) pertence ao User: `weekday`, `startTime`, `endTime`. Ver "Dinheiro, duração e horários".
+- `User.times String[]` ainda existe no banco, mas **não é mais lido nem gravado**. Foi substituído por `OpeningHour` e fica só para não perder dados antigos (ver Dívidas).
 - **Service** pertence ao User. `status=false` é soft delete: toda leitura pública filtra `status: true`.
 - **Appointment** guarda `appointmentDate` (DateTime, dia à meia-noite local), `time` (`"HH:MM"` do slot inicial), `name`, `email`, `phone`, `serviceId` e `userId`. Não há campo de status (confirmado ou cancelado).
 - **Subscription** (1:1 com User; `plan` = `BASIC` | `PROFESSIONAL`, `priceId`, `status` string) e **Reminder** pertencem ao User. Cobrança com Stripe ainda não está implementada: só o campo existe.
-- Migrations existentes: `20251230144721_add_tables`, `20251230145314_alter_table_user`, `20251230220046_alter_database`. **Nunca edite migration já aplicada**; crie uma nova.
+- Migrations existentes: `20251230144721_add_tables`, `20251230145314_alter_table_user`, `20251230220046_alter_database`, `20261204005559_normalize_time_slots`, `20261204013826_clinic_profile_opening_hours`. **Nunca edite migration já aplicada**; crie uma nova.
+- O banco é **remoto** (Neon, `neondb`), não local. `prisma migrate dev` aplica no banco de verdade: revise o SQL com `--create-only` antes.
 
 ## Fluxo de agendamento
 
-Arquivos: `clinic/[id]/`, `api/schedule/get-appointments/route.ts` e `src/lib/blocked-slots.ts`.
+Arquivos: `clinic/[id]/`, `api/schedule/get-appointments/route.ts`, `src/lib/schedule-slots.ts` e `src/lib/blocked-slots.ts`.
 
-1. `clinic/[id]/page.tsx` chama `getInfoSchedule({ userId })`, que carrega a clínica com `services` ativos (campos mínimos). Sem usuário, faz `redirect("/")`.
-2. `schedule-content.tsx` (client) busca `/api/schedule/get-appointments?userId=…&date=YYYY-MM-DD` sempre que a data muda.
-3. O route handler chama `getBlockedSlots(prisma, { userId, times, date })`, que lê os `Appointment` do dia e marca `Math.ceil(duration / 30)` slots a partir de `times.indexOf(apt.time)`. Devolve `string[]`.
-4. `schedule-time-list.tsx` usa `schedule-utils.ts` (`isSlotSequenceAvailable`, `isSlotInThePast`, `isToday`) para habilitar apenas slots iniciais cuja sequência está livre. Slots passados só são bloqueados quando a data é hoje.
-5. `_actions/create-appointment.ts` (`createNewAppointment`) valida e grava **dentro de uma transação `Serializable`**, reusando `getBlockedSlots` e `isSlotSequenceAvailable`. Ver invariantes abaixo.
+1. `clinic/[id]/page.tsx` chama `getInfoSchedule({ userId })`, que carrega a clínica com `openingHours` e `services` ativos (campos mínimos). Sem usuário, faz `redirect("/")`.
+2. `schedule-content.tsx` (client) calcula os slots do dia escolhido com `getDaySlots(getIntervalsForWeekday(openingHours, dia da semana))`, e busca `/api/schedule/get-appointments?userId=…&date=YYYY-MM-DD` para os horários bloqueados.
+3. O route handler chama `getBlockedMinutes(prisma, { userId, date })`, que lê os `Appointment` do dia e marca os slots ocupados pela duração de cada serviço. Devolve os horários `"HH:MM"` bloqueados.
+4. `schedule-content.tsx` monta as opções com `buildSlotOptions` (habilitado = sequência livre e não passado, quando é hoje). `schedule-time-list.tsx` só renderiza essas opções.
+5. `_actions/create-appointment.ts` (`createNewAppointment`) valida e grava **dentro de uma transação `Serializable`**, usando as mesmas funções de `schedule-slots.ts` e `getBlockedMinutes`.
 
-**Invariantes que `createNewAppointment` garante:** a clínica existe e está aberta (`status`); o `serviceId` pertence à clínica e está ativo; o `time` está em `clinic.times`; a sequência de slots está livre no momento da gravação. Falhas de regra voltam como `{ error }` com a mensagem em pt-BR.
+**Invariantes que `createNewAppointment` garante:** a clínica existe e está aberta (`status`); o `serviceId` pertence à clínica e está ativo; o `time` é um slot do dia da semana escolhido; a sequência de slots está livre no momento da gravação. Falhas de regra voltam como `{ error }` com a mensagem em pt-BR.
 
 **Não garante:** horário já passado (ver Dívidas).
 
@@ -190,6 +200,8 @@ Arquivos: `clinic/[id]/`, `api/schedule/get-appointments/route.ts` e `src/lib/bl
 
 ## Dívidas conhecidas (corrigir ao tocar na área)
 
+0. **Remover arquivos obsoletos** (a remoção foi negada no momento; apague manualmente ou peça para remover): `src/lib/time-slots.ts` e `src/app/(public)/clinic/[id]/_components/schedule-utils.ts`. Nenhum código os importa mais.
+0. **Remover a coluna `users.times`** em uma migration futura, quando confirmar que não precisa mais dos dados antigos. Hoje ela é só mantida no schema.
 1. **Horário já passado não é validado no servidor.** `createNewAppointment` não compara a data/hora com o agora. Isso depende do fuso: o servidor e a clínica podem estar em fuso diferentes. `User.timeZone` existe, mas não é usado. Corrigir junto com a definição de fuso da clínica.
 2. **`src/app/layout.tsx`** ainda tem a metadata do template (`"Create Next App"`) e `lang="en"`. Deveria ser pt-BR e ter o nome do produto.
 3. **`handleRegister`** (`(public)/_actions/login.ts`) faz o login via GitHub, não um cadastro: o nome engana. Renomear para `handleLogin` ao tocar nele (atualize `header.tsx`).
@@ -206,5 +218,6 @@ Arquivos: `clinic/[id]/`, `api/schedule/get-appointments/route.ts` e `src/lib/bl
 - `Date` passado de Client Component para Server Action chega como `Date` no servidor (serialização suportada pelo Next).
 - **Não rode `next build` com `next dev` ativo.** Os dois escrevem em `.next` e o build deixa artefatos de produção que quebram o cache do dev (sintoma observado: página em branco). Se acontecer, pare o dev, apague `.next` e suba o dev de novo.
 - `src/generated/prisma` não existe em clone limpo: rode `npx prisma generate` antes de `tsc` ou `build`.
+- **Depois de `prisma migrate dev` ou `prisma generate` com o `next dev` ativo, reinicie o dev.** `src/lib/prisma.ts` guarda o client em `global` fora de produção, então o processo antigo continua com o client sem os models novos. Sintoma: página que redireciona para `/` sem motivo (o `getInfoSchedule` cai no `catch` e devolve `null`).
 - Transação `Serializable` em `createNewAppointment`: um conflito de concorrência no Postgres cai no `catch` e volta como `"Erro ao cadastrar agendamento"`.
 - O projeto **não** usa Supabase. Stripe também não está integrado, apesar de `stripe_customer_id` e o model `Subscription` existirem. Não adicione essas integrações sem pedido explícito.

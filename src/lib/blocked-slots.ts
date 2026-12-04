@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 
-export const SLOT_DURATION_MINUTES = 30;
+import { getOccupiedMinutes } from "./schedule-slots";
 
 export function getDayRange(date: Date) {
   const year = date.getFullYear();
@@ -13,10 +13,14 @@ export function getDayRange(date: Date) {
   };
 }
 
-export async function getBlockedSlots(
+/**
+ * Minutos já ocupados por agendamentos da clínica no dia (fuso local do servidor).
+ * Cada agendamento ocupa os slots a partir do seu horário, pela duração do serviço.
+ */
+export async function getBlockedMinutes(
   db: Prisma.TransactionClient,
-  { userId, times, date }: { userId: string; times: string[]; date: Date },
-): Promise<string[]> {
+  { userId, date }: { userId: string; date: Date },
+): Promise<number[]> {
   const { start, end } = getDayRange(date);
 
   const appointments = await db.appointment.findMany({
@@ -30,21 +34,7 @@ export async function getBlockedSlots(
     },
   });
 
-  const blocked = new Set<string>();
-
-  for (const apt of appointments) {
-    const requiredSlots = Math.ceil(
-      apt.service.duration / SLOT_DURATION_MINUTES,
-    );
-    const startIndex = times.indexOf(apt.time);
-
-    if (startIndex === -1) continue;
-
-    for (let i = 0; i < requiredSlots; i++) {
-      const slot = times[startIndex + i];
-      if (slot) blocked.add(slot);
-    }
-  }
-
-  return Array.from(blocked);
+  return appointments.flatMap((apt) =>
+    getOccupiedMinutes(apt.time, apt.service.duration),
+  );
 }

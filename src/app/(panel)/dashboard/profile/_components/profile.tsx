@@ -1,31 +1,23 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
-import { useState } from "react";
+import type { ComponentProps, ReactNode } from "react";
+import { type FieldPath, useFormContext, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
   FormField,
   FormItem,
   FormLabel,
+  FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -33,15 +25,137 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
-import { generateTimeSlots, normalizeTimes } from "@/lib/time-slots";
+import type { ClinicProfileFormValues } from "@/lib/clinic-profile-schema";
 import { cn } from "@/lib/utils";
+import { formatCep } from "@/utils/formatCep";
+import { formatCnpj } from "@/utils/formatCnpj";
 import { extractPhoneNumber, formatPhone } from "@/utils/formatPhone";
 
 import imgTest from "../../../../../../public/foto1.png";
 import { updateProfile } from "../_actions/update-profile";
 import type { ProfileUser } from "../_data-access/get-info-user";
-import { ProfileFormData, useProfileForm } from "./profile-form";
+import { useProfileForm } from "./profile-form";
+import { ProfileScheduleEditor } from "./profile-schedule-editor";
+
+const UF_OPTIONS = [
+  "AC",
+  "AL",
+  "AP",
+  "AM",
+  "BA",
+  "CE",
+  "DF",
+  "ES",
+  "GO",
+  "MA",
+  "MT",
+  "MS",
+  "MG",
+  "PA",
+  "PB",
+  "PR",
+  "PE",
+  "PI",
+  "RJ",
+  "RN",
+  "RS",
+  "RO",
+  "RR",
+  "SC",
+  "SP",
+  "SE",
+  "TO",
+];
+
+const TIME_ZONE_PREFIXES = [
+  "America/Araguaina",
+  "America/Bahia",
+  "America/Belem",
+  "America/Boa_Vista",
+  "America/Campo_Grande",
+  "America/Cuiaba",
+  "America/Eirunepe",
+  "America/Fortaleza",
+  "America/Maceio",
+  "America/Manaus",
+  "America/Noronha",
+  "America/Porto_Velho",
+  "America/Recife",
+  "America/Rio_Branco",
+  "America/Santarem",
+  "America/Sao_Paulo",
+];
+
+const TIME_ZONES = Intl.supportedValuesOf("timeZone").filter((zone) =>
+  TIME_ZONE_PREFIXES.some((prefix) => zone.startsWith(prefix)),
+);
+
+type FormField = FieldPath<ClinicProfileFormValues>;
+
+interface ProfileTextFieldProps extends Omit<
+  ComponentProps<typeof Input>,
+  "name" | "value" | "onChange"
+> {
+  name: FormField;
+  label: string;
+  format?: (value: string) => string;
+  wrapperClassName?: string;
+}
+
+function ProfileTextField({
+  name,
+  label,
+  format,
+  wrapperClassName,
+  ...inputProps
+}: ProfileTextFieldProps) {
+  const { control } = useFormContext<ClinicProfileFormValues>();
+
+  return (
+    <FormField
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <FormItem className={wrapperClassName}>
+          <FormLabel className="font-medium">{label}</FormLabel>
+          <FormControl>
+            <Input
+              {...inputProps}
+              name={field.name}
+              ref={field.ref}
+              onBlur={field.onBlur}
+              value={typeof field.value === "string" ? field.value : ""}
+              onChange={(event) =>
+                field.onChange(
+                  format ? format(event.target.value) : event.target.value,
+                )
+              }
+            />
+          </FormControl>
+          <FormMessage />
+        </FormItem>
+      )}
+    />
+  );
+}
+
+interface SectionProps {
+  title: string;
+  description?: string;
+  children: ReactNode;
+}
+
+function Section({ title, description, children }: SectionProps) {
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base">{title}</CardTitle>
+        {description && <p className="text-sm text-slate-500">{description}</p>}
+      </CardHeader>
+      <CardContent className="pt-4">{children}</CardContent>
+    </Card>
+  );
+}
 
 interface ProfileContentProp {
   user: ProfileUser;
@@ -49,60 +163,16 @@ interface ProfileContentProp {
 
 const ProfileContent = ({ user }: ProfileContentProp) => {
   const router = useRouter();
-  const [selectedHours, setSelectedHours] = useState<string[]>(() =>
-    normalizeTimes(user.times ?? []),
-  );
-  const [dialogIsOpen, setDialogIsOpen] = useState(false);
   const { update } = useSession();
 
-  const form = useProfileForm({
-    name: user.name,
-    address: user.address,
-    phone: user.phone,
-    status: user.status,
-    timeZone: user.timeZone,
-  });
+  const form = useProfileForm(user);
 
-  const hours = generateTimeSlots();
+  const clinicName = useWatch({ control: form.control, name: "name" });
 
-  const toggleHour = (hour: string) => {
-    setSelectedHours((prev) =>
-      prev.includes(hour)
-        ? prev.filter((h) => h !== hour)
-        : [...prev, hour].sort(),
-    );
-  };
-
-  const timeZones = Intl.supportedValuesOf("timeZone").filter(
-    (zone) =>
-      zone.startsWith("America/Araguaina") ||
-      zone.startsWith("America/Bahia") ||
-      zone.startsWith("America/Belem") ||
-      zone.startsWith("America/Boa_Vista") ||
-      zone.startsWith("America/Campo_Grande") ||
-      zone.startsWith("America/Cuiaba") ||
-      zone.startsWith("America/Eirunepe") ||
-      zone.startsWith("America/Fortaleza") ||
-      zone.startsWith("America/Maceio") ||
-      zone.startsWith("America/Manaus") ||
-      zone.startsWith("America/Noronha") ||
-      zone.startsWith("America/Porto_Velho") ||
-      zone.startsWith("America/Recife") ||
-      zone.startsWith("America/Rio_Branco") ||
-      zone.startsWith("America/Santarem") ||
-      zone.startsWith("America/Sao_Paulo"),
-  );
-
-  const onSubmit = async (values: ProfileFormData) => {
-    const extractValue = extractPhoneNumber(values.phone || "");
-
+  const onSubmit = async (values: ClinicProfileFormValues) => {
     const response = await updateProfile({
-      name: values.name,
-      address: values.address,
-      phone: extractValue,
-      status: values.status === "active" ? true : false,
-      timeZone: values.timeZone,
-      times: selectedHours || [],
+      ...values,
+      phone: extractPhoneNumber(values.phone),
     });
 
     if (response.error) {
@@ -126,236 +196,241 @@ const ProfileContent = ({ user }: ProfileContentProp) => {
   };
 
   return (
-    <div className="mx-auto">
+    <div className="mx-auto w-full max-w-5xl">
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <Card>
-            <CardHeader>
-              <CardTitle>Minha clinica</CardTitle>
-            </CardHeader>
-
-            <CardContent className="space-y-6">
-              <div className="flex justify-center">
-                <div className="relative h-40 w-40 overflow-hidden rounded-full">
-                  <Image
-                    src={user.image ? user.image : imgTest}
-                    alt="Image"
-                    fill
-                    className="object-cover"
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+            <div className="flex min-w-0 flex-1 flex-col gap-6">
+              <Section
+                title="Identificação"
+                description="Dados legais e de contato da clínica."
+              >
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <ProfileTextField
+                    name="name"
+                    label="Nome da clínica"
+                    placeholder="Informe o nome da clínica"
+                    wrapperClassName="md:col-span-2"
+                  />
+                  <ProfileTextField
+                    name="legalName"
+                    label="Razão social"
+                    placeholder="Razão social da clínica"
+                  />
+                  <ProfileTextField
+                    name="cnpj"
+                    label="CNPJ"
+                    placeholder="00.000.000/0000-00"
+                    inputMode="numeric"
+                    maxLength={18}
+                    format={formatCnpj}
+                  />
+                  <ProfileTextField
+                    name="contactEmail"
+                    label="E-mail de contato"
+                    type="email"
+                    placeholder="contato@clinica.com.br"
+                  />
+                  <ProfileTextField
+                    name="phone"
+                    label="Telefone / WhatsApp"
+                    placeholder="(xx) xxxxx-xxxx"
+                    inputMode="tel"
+                    maxLength={15}
+                    format={formatPhone}
+                  />
+                  <ProfileTextField
+                    name="responsibleCro"
+                    label="Responsável técnico (CRO)"
+                    placeholder="CRO-UF 00000"
                   />
                 </div>
-              </div>
+              </Section>
 
-              <Separator />
-
-              <div className="space-y-4">
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="font-semibold">
-                        Nome da clinica
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          placeholder="Informe o nome da clinica"
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="address"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="font-semibold">
-                        Endereço da clinica
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          placeholder="Informe o endereço da clinica"
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="phone"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="font-semibold">
-                        Telefone da clinica
-                      </FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          placeholder="(xx) xxxxx-xxxx"
-                          maxLength={15}
-                          onChange={(event) => {
-                            const formattedValue = formatPhone(
-                              event.target.value,
-                            );
-                            field.onChange(formattedValue);
-                          }}
-                        />
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
-                  name="status"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="font-semibold">
-                        Status da clinica
-                      </FormLabel>
-                      <FormControl>
+              <Section
+                title="Endereço"
+                description="Usado na página pública de agendamento."
+              >
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <ProfileTextField
+                    name="cep"
+                    label="CEP"
+                    placeholder="00000-000"
+                    inputMode="numeric"
+                    maxLength={9}
+                    format={formatCep}
+                  />
+                  <ProfileTextField
+                    name="number"
+                    label="Número"
+                    placeholder="123"
+                  />
+                  <ProfileTextField
+                    name="address"
+                    label="Logradouro"
+                    placeholder="Rua, avenida..."
+                    wrapperClassName="md:col-span-2"
+                  />
+                  <ProfileTextField
+                    name="complement"
+                    label="Complemento"
+                    placeholder="Sala, andar, bloco"
+                  />
+                  <ProfileTextField
+                    name="neighborhood"
+                    label="Bairro"
+                    placeholder="Bairro"
+                  />
+                  <ProfileTextField
+                    name="city"
+                    label="Cidade"
+                    placeholder="Cidade"
+                  />
+                  <FormField
+                    control={form.control}
+                    name="state"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="font-medium">UF</FormLabel>
                         <Select
+                          value={field.value}
                           onValueChange={field.onChange}
-                          defaultValue={field.value}
                         >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecione o status da clinica" />
-                          </SelectTrigger>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="UF" />
+                            </SelectTrigger>
+                          </FormControl>
                           <SelectContent>
-                            <SelectItem value="active">
-                              ATIVO (clinica aberta)
-                            </SelectItem>
-                            <SelectItem value="inactive">
-                              INATIVO (clinica fechada)
-                            </SelectItem>
+                            {UF_OPTIONS.map((uf) => (
+                              <SelectItem key={uf} value={uf}>
+                                {uf}
+                              </SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
-
-                <div className="space-y-2">
-                  <Label className="font-semibold">
-                    Configurar horários de atendimento
-                  </Label>
-
-                  <Dialog open={dialogIsOpen} onOpenChange={setDialogIsOpen}>
-                    <DialogTrigger asChild>
-                      <Button
-                        variant="outline"
-                        className="w-full justify-between"
-                      >
-                        Clique aqui para selecionar horários
-                        <ArrowRight className="h-5 w-5" />
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>Horários da clinica</DialogTitle>
-                        <DialogDescription>
-                          Selecione abaixo um horário para atendimento
-                        </DialogDescription>
-                      </DialogHeader>
-                      <section className="py-4">
-                        <p className="mb-2 text-sm text-muted-foreground">
-                          Clique nos horários abaixo para marcar ou desmarcar
-                        </p>
-
-                        <div className="grid grid-cols-5 gap-2">
-                          {hours.map((hour) => (
-                            <Button
-                              key={hour}
-                              variant="outline"
-                              className={cn(
-                                "h-10",
-                                selectedHours.includes(hour) &&
-                                  "border-2 border-emerald-500 text-primary",
-                              )}
-                              onClick={() => toggleHour(hour)}
-                            >
-                              {hour}
-                            </Button>
-                          ))}
-                        </div>
-                      </section>
-
-                      <Button
-                        type="button"
-                        onClick={() => {
-                          if (selectedHours.length === 0) {
-                            toast.error("Selecione pelo menos um horário.", {
-                              position: "top-right",
-                              style: { background: "#dc2626", color: "#fff" },
-                            });
-                            return;
-                          }
-
-                          setDialogIsOpen(false);
-                          toast.success("Horário salvo com sucesso!", {
-                            position: "top-right",
-                            style: { background: "#16a34a", color: "#fff" },
-                          });
-                        }}
-                        className="w-full"
-                      >
-                        Salvar horário
-                      </Button>
-                    </DialogContent>
-                  </Dialog>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                 </div>
+              </Section>
 
-                <FormField
-                  control={form.control}
-                  name="timeZone"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="font-semibold">
-                        Selecione o fuso horário
-                      </FormLabel>
-                      <FormControl>
+              <Section
+                title="Funcionamento semanal"
+                description="Cada dia tem seus horários. Use mais de um intervalo para pausas, como almoço."
+              >
+                <ProfileScheduleEditor control={form.control} />
+              </Section>
+
+              <Section title="Agendamento">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="timeZone"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="font-medium">
+                          Fuso horário
+                        </FormLabel>
                         <Select
+                          value={field.value}
                           onValueChange={field.onChange}
-                          defaultValue={field.value}
                         >
-                          <SelectTrigger>
-                            <SelectValue placeholder="Selecione o seu fuso horário" />
-                          </SelectTrigger>
+                          <FormControl>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Selecione o fuso horário" />
+                            </SelectTrigger>
+                          </FormControl>
                           <SelectContent>
-                            {timeZones.map((zone) => (
+                            {TIME_ZONES.map((zone) => (
                               <SelectItem key={zone} value={zone}>
                                 {zone}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
-                      </FormControl>
-                    </FormItem>
-                  )}
-                />
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
 
-                <Button
-                  type="submit"
-                  className="w-full bg-emerald-500 hover:bg-emerald-400"
-                >
-                  Salvar alterações
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+                  <FormField
+                    control={form.control}
+                    name="status"
+                    render={({ field }) => (
+                      <FormItem className="flex items-center justify-between gap-4 space-y-0 rounded-lg border p-4">
+                        <div>
+                          <FormLabel className="font-medium">
+                            Aceitar agendamentos
+                          </FormLabel>
+                          <p className="text-sm text-slate-500">
+                            Desligado, a página pública mostra a clínica como
+                            fechada.
+                          </p>
+                        </div>
+                        <FormControl>
+                          <button
+                            type="button"
+                            role="switch"
+                            aria-checked={field.value}
+                            aria-label="Aceitar agendamentos"
+                            onClick={() => field.onChange(!field.value)}
+                            className={cn(
+                              "relative h-5 w-9 shrink-0 rounded-full transition-colors",
+                              field.value ? "bg-emerald-500" : "bg-slate-300",
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform",
+                                field.value ? "translate-x-4" : "translate-x-0",
+                              )}
+                            />
+                          </button>
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </Section>
+            </div>
+
+            <aside className="flex w-full shrink-0 flex-col gap-6 lg:w-64">
+              <Card>
+                <CardContent className="flex flex-col items-center gap-3 p-6 text-center">
+                  <div className="relative h-28 w-28 overflow-hidden rounded-full">
+                    <Image
+                      src={user.image ? user.image : imgTest}
+                      alt="Foto da clínica"
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                  <p className="font-semibold">{clinicName}</p>
+                </CardContent>
+              </Card>
+
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleLogout}
+              >
+                Sair da conta
+              </Button>
+            </aside>
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              type="submit"
+              className="bg-emerald-500 hover:bg-emerald-400"
+            >
+              Salvar alterações
+            </Button>
+          </div>
         </form>
       </Form>
-
-      <section>
-        <Button variant="destructive" onClick={handleLogout} className="mt-4">
-          Sair da conta
-        </Button>
-      </section>
     </div>
   );
 };

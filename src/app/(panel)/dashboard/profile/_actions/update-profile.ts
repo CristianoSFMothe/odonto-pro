@@ -1,24 +1,17 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
 
 import { auth } from "@/lib/auth";
+import {
+  type ClinicProfileFormValues,
+  clinicProfileSchema,
+} from "@/lib/clinic-profile-schema";
 import prisma from "@/lib/prisma";
-import { normalizeTimes } from "@/lib/time-slots";
 
-const formSchema = z.object({
-  name: z.string().min(1, { message: "O nome é obrigatório" }),
-  address: z.string().optional(),
-  phone: z.string().optional(),
-  status: z.boolean(),
-  timeZone: z.string().min(1, { message: "O fuso horário é obrigatório" }),
-  times: z.array(z.string()),
-});
+const orNull = (value: string) => (value === "" ? null : value);
 
-type FormSchema = z.infer<typeof formSchema>;
-
-export const updateProfile = async (formData: FormSchema) => {
+export const updateProfile = async (formData: ClinicProfileFormValues) => {
   const session = await auth();
 
   if (!session?.user?.id) {
@@ -27,25 +20,59 @@ export const updateProfile = async (formData: FormSchema) => {
     };
   }
 
-  const schema = formSchema.safeParse(formData);
+  const schema = clinicProfileSchema.safeParse(formData);
 
   if (!schema.success) {
     return {
-      error: "Preencha todos os campos obrigatórios corretamente.",
+      error:
+        schema.error.issues[0]?.message ?? "Preencha os campos corretamente.",
     };
   }
 
+  const data = schema.data;
+  const userId = session.user.id;
+
+  // Um registro por intervalo, só para os dias abertos.
+  const openingHours = data.schedule.flatMap((day) =>
+    day.enabled
+      ? day.intervals.map((interval) => ({
+          weekday: day.weekday,
+          startTime: interval.startTime,
+          endTime: interval.endTime,
+        }))
+      : [],
+  );
+
   try {
-    await prisma.user.update({
-      where: { id: session?.user.id },
-      data: {
-        name: formData.name,
-        address: formData.address,
-        phone: formData.phone,
-        status: formData.status,
-        timeZone: formData.timeZone,
-        times: normalizeTimes(formData.times),
-      },
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          name: data.name,
+          legalName: orNull(data.legalName),
+          cnpj: orNull(data.cnpj),
+          responsibleCro: orNull(data.responsibleCro),
+          contactEmail: orNull(data.contactEmail),
+          phone: orNull(data.phone),
+          cep: orNull(data.cep),
+          address: orNull(data.address),
+          number: orNull(data.number),
+          complement: orNull(data.complement),
+          neighborhood: orNull(data.neighborhood),
+          city: orNull(data.city),
+          state: orNull(data.state),
+          status: data.status,
+          timeZone: data.timeZone,
+        },
+      });
+
+      await tx.openingHour.deleteMany({ where: { userId } });
+
+      if (openingHours.length > 0) {
+        await tx.openingHour.createMany({
+          data: openingHours.map((hour) => ({ ...hour, userId })),
+        });
+      }
     });
 
     revalidatePath("/dashboard/profile");

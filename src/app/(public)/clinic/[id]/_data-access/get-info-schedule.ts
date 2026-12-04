@@ -1,13 +1,21 @@
 import type { Prisma } from "@/generated/prisma/client";
 import prisma from "@/lib/prisma";
 
+// Apenas o que a página pública usa. Não expõe email, contactEmail, CNPJ nem stripe_customer_id.
 const clinicForScheduleSelect = {
   id: true,
   name: true,
   image: true,
-  address: true,
   status: true,
-  times: true,
+  address: true,
+  number: true,
+  neighborhood: true,
+  city: true,
+  state: true,
+  openingHours: {
+    select: { weekday: true, startTime: true, endTime: true },
+    orderBy: [{ weekday: "asc" }, { startTime: "asc" }],
+  },
   services: {
     where: { status: true },
     select: { id: true, name: true, duration: true },

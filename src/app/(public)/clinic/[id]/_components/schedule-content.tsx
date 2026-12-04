@@ -2,7 +2,7 @@
 
 import { MapPin } from "lucide-react";
 import Image from "next/image";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  buildSlotOptions,
+  getDaySlots,
+  getIntervalsForWeekday,
+  SLOT_DURATION_MINUTES,
+  timeToMinutes,
+} from "@/lib/schedule-slots";
 import { formatPhone } from "@/utils/formatPhone";
 
 import imgTest from "../../../../../../public/foto1.png";
@@ -36,9 +43,17 @@ interface ScheduleContentProps {
   clinic: ClinicForSchedule;
 }
 
-export interface TimeSlot {
-  time: string;
-  available: boolean;
+function formatClinicAddress(
+  clinic: Pick<
+    ClinicForSchedule,
+    "address" | "number" | "neighborhood" | "city" | "state"
+  >,
+) {
+  const street = [clinic.address, clinic.number].filter(Boolean).join(", ");
+  const cityState = [clinic.city, clinic.state].filter(Boolean).join(" - ");
+  const parts = [street, clinic.neighborhood, cityState].filter(Boolean);
+
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 export function ScheduleContent({ clinic }: ScheduleContentProps) {
@@ -52,21 +67,35 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
   );
 
   const [selectedTime, setSelectedTime] = useState("");
-  const [availableTimeSlots, setAvailableTimeSlots] = useState<TimeSlot[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
-
   const [blockedTimes, setBlockedTimes] = useState<string[]>([]);
 
-  const buildTimeSlots = useCallback(
-    (blocked: string[]) =>
-      (clinic.times || []).map((time) => ({
-        time,
-        available: !blocked.includes(time),
-      })),
-    [clinic.times],
+  // Slots do dia escolhido, pelos intervalos de atendimento daquele dia da semana
+  const daySlots = useMemo(
+    () =>
+      getDaySlots(
+        getIntervalsForWeekday(clinic.openingHours, selectedDate.getDay()),
+      ),
+    [clinic.openingHours, selectedDate],
   );
 
-  const loadAvailableTimeSlots = useCallback(
+  const requiredSlots = selectedService
+    ? Math.ceil(selectedService.duration / SLOT_DURATION_MINUTES)
+    : 1;
+
+  const slotOptions = useMemo(
+    () =>
+      buildSlotOptions({
+        daySlots,
+        blocked: new Set(blockedTimes.map(timeToMinutes)),
+        requiredSlots,
+        selectedDate,
+        now: new Date(),
+      }),
+    [daySlots, blockedTimes, requiredSlots, selectedDate],
+  );
+
+  const loadBlockedTimes = useCallback(
     async (date: Date) => {
       setLoadingSlots(true);
 
@@ -80,42 +109,40 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
         const response = await fetch(
           `/api/schedule/get-appointments?userId=${clinic.id}&date=${dateString}`,
         );
-        const json = await response.json();
-        const blocked = Array.isArray(json) ? json : [];
-        const finalSlots = buildTimeSlots(blocked);
+        const json: unknown = await response.json();
 
-        setBlockedTimes(blocked);
-        setAvailableTimeSlots(finalSlots);
+        setBlockedTimes(
+          Array.isArray(json)
+            ? json.filter((item): item is string => typeof item === "string")
+            : [],
+        );
       } catch (err) {
-        console.log(err);
+        console.error(err);
         setBlockedTimes([]);
-        setAvailableTimeSlots(buildTimeSlots([]));
       } finally {
         setLoadingSlots(false);
       }
     },
-    [buildTimeSlots, clinic.id],
+    [clinic.id],
   );
 
   useEffect(() => {
     if (selectedDate) {
-      void loadAvailableTimeSlots(selectedDate);
+      void loadBlockedTimes(selectedDate);
     }
-  }, [loadAvailableTimeSlots, selectedDate]);
+  }, [loadBlockedTimes, selectedDate]);
 
   useEffect(() => {
     if (!selectedTime) {
       return;
     }
 
-    const stillAvailable = availableTimeSlots.find(
-      (slot) => slot.time === selectedTime && slot.available,
-    );
+    const option = slotOptions.find((slot) => slot.time === selectedTime);
 
-    if (!stillAvailable) {
+    if (!option?.enabled) {
       setSelectedTime("");
     }
-  }, [availableTimeSlots, selectedTime]);
+  }, [slotOptions, selectedTime]);
 
   async function handleRegisterAppointment(formData: AppointmentFormData) {
     if (!selectedTime) {
@@ -138,7 +165,7 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
     }
 
     toast.success("Consulta agendada com sucesso!");
-    await loadAvailableTimeSlots(formData.date);
+    await loadBlockedTimes(formData.date);
     form.reset({
       name: "",
       email: "",
@@ -169,7 +196,7 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
             <div className="flex items-center gap-1">
               <MapPin className="h-5 w-5" />
               <span>
-                {clinic.address ? clinic.address : "Endereço não informado"}
+                {formatClinicAddress(clinic) ?? "Endereço não informado"}
               </span>
             </div>
           </article>
@@ -307,21 +334,13 @@ export function ScheduleContent({ clinic }: ScheduleContentProps) {
                 <div className="rounded-lg bg-gray-100 p-4">
                   {loadingSlots ? (
                     <p>Carregando horários...</p>
-                  ) : availableTimeSlots.length === 0 ? (
-                    <p>Nenhum horário disponível</p>
+                  ) : daySlots.length === 0 ? (
+                    <p>A clínica não atende neste dia.</p>
                   ) : (
                     <ScheduleTimeList
-                      onSelectTime={(time) => setSelectedTime(time)}
-                      clinicTimes={clinic.times}
-                      blockedTimes={blockedTimes}
-                      availableTimeSlots={availableTimeSlots}
+                      slots={slotOptions}
                       selectedTime={selectedTime}
-                      selectedDate={selectedDate}
-                      requiredSlots={
-                        selectedService
-                          ? Math.ceil(selectedService.duration / 30)
-                          : 1
-                      }
+                      onSelectTime={(time) => setSelectedTime(time)}
                     />
                   )}
                 </div>

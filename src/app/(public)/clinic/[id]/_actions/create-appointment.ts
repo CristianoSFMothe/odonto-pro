@@ -3,14 +3,16 @@
 import { z } from "zod";
 
 import { Prisma } from "@/generated/prisma/client";
-import {
-  getBlockedSlots,
-  getDayRange,
-  SLOT_DURATION_MINUTES,
-} from "@/lib/blocked-slots";
+import { getBlockedMinutes, getDayRange } from "@/lib/blocked-slots";
 import prisma from "@/lib/prisma";
-
-import { isSlotSequenceAvailable } from "../_components/schedule-utils";
+import {
+  getDaySlots,
+  getIntervalsForWeekday,
+  isSlotSequenceAvailable,
+  isValidTime,
+  SLOT_DURATION_MINUTES,
+  timeToMinutes,
+} from "@/lib/schedule-slots";
 
 const formSchema = z.object({
   name: z.string().min(1, "O nome é obrigatório"),
@@ -24,6 +26,7 @@ const formSchema = z.object({
 
 type FormSchema = z.infer<typeof formSchema>;
 
+/** Erro de regra de negócio: é exibido ao paciente e reverte a transação. */
 class BookingError extends Error {}
 
 export async function createNewAppointment(formData: FormSchema) {
@@ -38,11 +41,17 @@ export async function createNewAppointment(formData: FormSchema) {
   const { clinicId, serviceId, time, date, name, email, phone } = schema.data;
 
   try {
+    // Serializable: duas gravações concorrentes no mesmo horário não passam juntas pela checagem.
     const newAppointment = await prisma.$transaction(
       async (tx) => {
         const clinic = await tx.user.findUnique({
           where: { id: clinicId },
-          select: { status: true, times: true },
+          select: {
+            status: true,
+            openingHours: {
+              select: { weekday: true, startTime: true, endTime: true },
+            },
+          },
         });
 
         if (!clinic || !clinic.status) {
@@ -60,7 +69,13 @@ export async function createNewAppointment(formData: FormSchema) {
           throw new BookingError("O serviço selecionado não está disponível.");
         }
 
-        if (!clinic.times.includes(time)) {
+        // Slots do dia da semana escolhido. Dia sem intervalos = clínica fechada nesse dia.
+        const daySlots = getDaySlots(
+          getIntervalsForWeekday(clinic.openingHours, date.getDay()),
+        );
+        const startMinutes = isValidTime(time) ? timeToMinutes(time) : -1;
+
+        if (!daySlots.includes(startMinutes)) {
           throw new BookingError("O horário selecionado é inválido.");
         }
 
@@ -68,17 +83,16 @@ export async function createNewAppointment(formData: FormSchema) {
           service.duration / SLOT_DURATION_MINUTES,
         );
 
-        const blockedSlots = await getBlockedSlots(tx, {
+        const blockedMinutes = await getBlockedMinutes(tx, {
           userId: clinicId,
-          times: clinic.times,
           date,
         });
 
         const isAvailable = isSlotSequenceAvailable(
-          time,
+          startMinutes,
           requiredSlots,
-          clinic.times,
-          blockedSlots,
+          new Set(daySlots),
+          new Set(blockedMinutes),
         );
 
         if (!isAvailable) {
